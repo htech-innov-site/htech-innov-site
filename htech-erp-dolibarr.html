@@ -4464,7 +4464,7 @@ function openModal(type){
     box.style.width='min(1120px,96vw)';DOC_SRC=null;
     document.getElementById('modalBody').innerHTML=buildLignesDoc(def._doc);
     document.getElementById('modalFooter').innerHTML=`<button class="btn btn-outline" onclick="closeModal()">Annuler</button><button class="btn btn-primary" onclick="${def.s}()">💾 Enregistrer</button>`;
-    setTimeout(()=>{LIGNES=[];CHF_FICHE=null;addLigne();renderProduitOptions();recalcDoc();if(def._doc==='commande')chargerFournisseursSelect();},50);
+    setTimeout(()=>{LIGNES=[];CHF_FICHE=null;DOC_DEV_PREC='XOF';EDIT_DOC_ID=null;addLigne();renderProduitOptions();recalcDoc();if(def._doc==='commande')chargerFournisseursSelect();if(def._doc==='devis')docBrouillonProposer();},50);
   } else if(def.b==='ECRITURE_DOC'){
     box.style.width='760px';
     document.getElementById('modalBody').innerHTML=buildEcritureForm();
@@ -4482,7 +4482,9 @@ function openModal(type){
   document.getElementById('modalOverlay').classList.add('open');
 }
 function closeModal(){document.getElementById('modalOverlay').classList.remove('open');document.getElementById('modalBox').style.width='540px';}
-function closeModalOutside(e){if(e.target===document.getElementById('modalOverlay'))closeModal();}
+function closeModalOutside(e){if(e.target!==document.getElementById('modalOverlay'))return;
+  if(document.getElementById('lignesTable')&&typeof lignesUtiles==='function'&&lignesUtiles().length&&!confirm('Fermer ce document sans l’enregistrer ?'+(CURRENT_DOC==='devis'?'\n(Un brouillon est conservé : il vous sera proposé à la réouverture.)':'')))return;
+  closeModal();}
 
 // ═══ SYSTÈME DE LIGNES D'ARTICLES (Factures / Devis / Bons de commande) ═══
 var LIGNES=[];
@@ -11376,7 +11378,7 @@ function kpiDevises(id,o,fmtXOF){const el=document.getElementById(id);if(!el)ret
 function devCode(){return document.getElementById('docDevise')?.value||'XOF';}
 // N'envoie la colonne que si une autre devise que le franc CFA est choisie ou l'était (l'ERP fonctionne avant la migration)
 function deviseChamp(v,ancien){return ((v&&v!=='XOF')||(ancien&&ancien!=='XOF'))?{devise:v||'XOF'}:{};}
-function deviseSelect(val){return `<select id="docDevise" aria-label="Devise du document" onchange="recalcDoc()" style="padding:4px 6px;border-radius:8px;border:1px solid var(--g200);font-weight:700">${Object.entries(DEVISES).map(([k,v])=>`<option value="${k}" ${k===(val||'XOF')?'selected':''}>${v.sym} — ${v.nom}</option>`).join('')}</select>`;}
+function deviseSelect(val){return `<select id="docDevise" aria-label="Devise du document" onchange="if(typeof docDeviseChange==='function'&&document.getElementById('lignesTable'))docDeviseChange();else recalcDoc()" style="padding:4px 6px;border-radius:8px;border:1px solid var(--g200);font-weight:700">${Object.entries(DEVISES).map(([k,v])=>`<option value="${k}" ${k===(val||'XOF')?'selected':''}>${v.sym} — ${v.nom}</option>`).join('')}</select>`;}
 function isoJour(d){const x=d?new Date(d):new Date();return isNaN(x)?'':x.toISOString().slice(0,10);}
 function fmtD(d){if(!d)return'—';const x=new Date(d);return isNaN(x)?'—':x.toLocaleDateString('fr-FR');}
 function ajoutJours(d,n){const x=new Date(d||Date.now());x.setDate(x.getDate()+(parseInt(n)||0));return isoJour(x);}
@@ -11637,11 +11639,15 @@ function conditionsGrille(p){
 }
 function coefDoc(){const v=numIn(gv('docCoef'));return v>0?v:1;}
 function r2(n){return Math.round((Number(n)||0)*100)/100;}
-function prixVente(l){return CURRENT_DOC==='commande'?numIn(l.pu):(numIn(l.cout)>0&&numIn(l.coef)>0?r0(numIn(l.cout)*numIn(l.coef)):numIn(l.pu));}
+function prixVente(l){return CURRENT_DOC==='commande'?numIn(l.pu):(numIn(l.cout)>0&&numIn(l.coef)>0?rDec(numIn(l.cout)*numIn(l.coef),devOf(devCode()).dec):numIn(l.pu));}
 function addLigne(data){
   const l={ref:data?.ref||'',designation:data?.designation||'',description:data?.description||'',image:data?.image||'',produit_id:data?.produit_id||null,
     qte:data?.section?0:(data?.qte??1),unite:data?.unite||'u',cout:data?.cout||0,coef:data?.coef??(CURRENT_DOC==='commande'?1:coefDoc()),pu:data?.pu||0,remise:data?.remise||0,section:!!data?.section};
-  if(l.cout>0&&CURRENT_DOC!=='commande')l.pu=prixVente(l);
+  if(CURRENT_DOC!=='commande'&&!l.section){
+    if(data?.cout_fcfa!=null||data?.cout_eur!=null){l.cout_fcfa=numIn(data.cout_fcfa);l.cout_eur=numIn(data.cout_eur);}
+    else if(data?.produit_id&&devCode()==='EUR'){l.cout_fcfa=numIn(l.cout);l.cout_eur=0;l.cout=r2(l.cout/chfTaux());}
+    else if(l.cout>0)chfCoutSaisi(l);}
+  if(l.cout>0&&CURRENT_DOC!=='commande'){l.pu=prixVente(l);chfPuXof(l);}
   LIGNES.push(l);
   renderLignes();recalcDoc();
   if(!data?.produit_id)setTimeout(()=>{const ins=document.querySelectorAll('#lignesTable .dl-desc');ins[ins.length-1]?.focus();},30);
@@ -11654,10 +11660,12 @@ function updateLigne(i,champ,val){
   const l=LIGNES[i];if(!l)return;
   const num=['qte','pu','remise','cout','coef'].includes(champ);
   l[champ]=num?numIn(val):val;
+  if(CURRENT_DOC!=='commande'&&champ==='cout')chfCoutSaisi(l);
   if(CURRENT_DOC!=='commande'){
     if((champ==='cout'||champ==='coef')&&numIn(l.cout)>0){l.pu=prixVente(l);const e=document.getElementById('lpu-'+i);if(e)e.value=l.pu;}
     if(champ==='pu'&&numIn(l.cout)>0){l.coef=r2(numIn(l.pu)/numIn(l.cout));const e=document.getElementById('lcoef-'+i);if(e)e.value=l.coef;}
     if(champ==='pu'&&estGrille(l)){l.pu_manuel=true;const h=document.getElementById('lgr-'+i);if(h)h.classList.toggle('hors',horsGrille(l));}
+    if(['pu','cout','coef'].includes(champ))chfPuXof(l);
   }
   const cell=document.getElementById('ligneTotal-'+i);
   if(cell)cell.textContent=l.section?'':money(totalLigne(l));
@@ -11665,7 +11673,7 @@ function updateLigne(i,champ,val){
 }
 function appliquerCoef(){
   const k=coefDoc();let n=0;
-  LIGNES.forEach(l=>{if(!l.section&&numIn(l.cout)>0){l.coef=k;l.pu=prixVente(l);n++;}});
+  LIGNES.forEach(l=>{if(!l.section&&numIn(l.cout)>0){l.coef=k;l.pu=prixVente(l);chfPuXof(l);n++;}});
   renderLignes();recalcDoc();toast(n?'Coefficient '+String(k).replace('.',',')+' appliqué à '+n+' ligne(s)':'Aucune ligne avec un coût unitaire');
 }
 function renderLignes(){
@@ -11764,6 +11772,7 @@ function docOptions(){
 }
 function lignesUtiles(){return LIGNES.filter(l=>(l.designation||'').trim());}
 function recalcDoc(){
+  try{docBrouillonSauver();}catch(e){}
   const money=n=>moneyDev(n,devCode()),_dc=devOf(devCode()).dec;
   try{lignesUtiles().forEach((l,i)=>{});document.querySelectorAll('[id^="ligneTotal-"]').forEach(c=>{const i=+c.id.split('-')[1];const l=(typeof LIGNES!=='undefined'?LIGNES:[])[i];if(l&&!l.section)c.textContent=moneyDev(totalLigne(l,_dc),devCode());});}catch(e){}
   const t=calcTotaux(lignesUtiles().filter(l=>!l.section),docOptions());
@@ -11794,7 +11803,7 @@ function getDocData(){
   const lignes=src.map(l=>l.section?{designation:l.designation,section:true}:{ref:l.ref||'',designation:l.designation.trim(),description:(l.description||'').trim(),image:l.image||'',
     qte:numIn(l.qte),unite:l.unite||'u',pu:numIn(l.pu),remise:numIn(l.remise)});
   const ch=CURRENT_DOC==='commande'?null:{...chiffrageInterne(),lignes:src.map(l=>l.section?null:{cout:numIn(l.cout),coef:numIn(l.coef),produit_id:l.produit_id||null,
-    mode:l.mode||null,tarifMode:l.tarifMode||null,pu_manuel:!!l.pu_manuel,cout_fcfa:l.cout_fcfa??null,cout_eur:l.cout_eur??null}),fiche:CURRENT_DOC==='devis'&&CHF_FICHE?CHF_FICHE:null};
+    mode:l.mode||null,tarifMode:l.tarifMode||null,pu_manuel:!!l.pu_manuel,cout_fcfa:l.cout_fcfa??null,cout_eur:l.cout_eur??null,pu_xof:l.pu_xof??null}),fiche:CURRENT_DOC==='devis'&&CHF_FICHE?CHF_FICHE:null};
   const o=docOptions();
   const t=calcTotaux(lignes.filter(l=>!l.section),o);
   return{
@@ -11849,6 +11858,7 @@ async function sauverDevis(){
   const{error}=await dbSave('devis',p);
   if(error){toast('❌ '+error.message);return;}
   await sauverChiffrage('devis',await idParReference('devis',p.reference),d.chiffrage);
+  docBrouillonEffacer();
   toast('✅ Devis '+p.reference+' créé — '+moneyDev(d.total_ttc,devCode())+' TTC');closeModal();loadFinance();
 }
 async function sauverFacture(){
@@ -11880,7 +11890,7 @@ async function editDocLignes(docType,id){
     const ch=await chargerChiffrage(docType,id);
     CHF_FICHE=docType==='devis'&&ch&&ch.fiche?ch.fiche:null;
     if(ch){(ch.lignes||[]).forEach((x,i)=>{if(x&&LIGNES[i])Object.assign(LIGNES[i],{cout:x.cout,coef:x.coef,produit_id:x.produit_id,mode:x.mode||undefined,tarifMode:x.tarifMode||undefined,pu_manuel:!!x.pu_manuel,
-      cout_fcfa:x.cout_fcfa??undefined,cout_eur:x.cout_eur??undefined});});
+      cout_fcfa:x.cout_fcfa??undefined,cout_eur:x.cout_eur??undefined,pu_xof:x.pu_xof??undefined});});
       const k=document.getElementById('docCoef');if(k&&ch.coef_global)k.value=ch.coef_global;}
     if(d.categorie_tarifaire&&document.getElementById('docCatTarif'))document.getElementById('docCatTarif').value=d.categorie_tarifaire;
     if(d.financeur&&document.getElementById('docFinanceur'))document.getElementById('docFinanceur').value=d.financeur;
@@ -11895,7 +11905,10 @@ async function editDocLignes(docType,id){
     if(docType==='devis'){set('docValidite',d.validite_jours||30);set('docAcompte',d.acompte_pct||0);set('docTypeDevis',devisTypeNorm(d.type_devis));devisMajAideType();}
     await renderProduitOptions();
     LIGNES.forEach(l=>{if(l.mode==='grille'){const p=PRODUITS_CACHE.find(x=>String(x.id)===String(l.produit_id)||x.reference===l.ref);if(p&&p.tarifs){l.tarifs=p.tarifs;l.tarifMode=p.mode_tarif;}}});
+    DOC_DEV_PREC=d.devise||'XOF';
+    if(docType==='devis')LIGNES.forEach(l=>{if(!l.section&&!estGrille(l))chfNorm(l,DOC_DEV_PREC);});
     renderLignes();docClientChoisi();recalcDoc();
+    if(docType==='devis')docBrouillonProposer();
   },60);
 }
 async function updateDocLignes(docType){
@@ -11907,6 +11920,7 @@ async function updateDocLignes(docType){
   const{error}=await dbSave(DOC_CONFIG[docType].table,p,EDIT_DOC_ID);
   if(error){toast('❌ '+error.message);return;}
   await sauverChiffrage(docType,EDIT_DOC_ID,d.chiffrage);
+  if(docType==='devis')docBrouillonEffacer();
   toast('✅ Modifications enregistrées — '+moneyDev(d.total_ttc,devCode())+' TTC');
   closeModal();EDIT_DOC_ID=null;DOC_SRC=null;loadFinance();
 }
@@ -22924,7 +22938,67 @@ function chfDefaut(){
 }
 function chfN(v){return numIn(v);}
 function chfLignes(){return (typeof LIGNES!=='undefined'?LIGNES:[]).filter(l=>!l.section&&String(l.designation||'').trim()&&!(typeof estGrille==='function'&&estGrille(l)));}
-function chfCoutFcfa(l){return l.cout_fcfa!=null?chfN(l.cout_fcfa):(l.cout_eur!=null?Math.max(0,chfN(l.cout)-chfN(l.cout_eur)*chfN(CHF_FICHE?.taux||655.957)):chfN(l.cout));}
+// ── Coûts et prix : FCFA et euro ──
+// Chaque ligne garde son coût en FCFA (cout_fcfa) et en euros (cout_eur) et son prix de vente en FCFA (pu_xof).
+// Le coût et le prix affichés dans le devis (cout, pu) sont toujours dans la devise du devis.
+function chfTaux(){return chfN(CHF_FICHE&&CHF_FICHE.taux)||655.957;}
+function chfDevConv(c){return ['XOF','XAF','EUR'].includes(c);}
+function chfNorm(l,dev){if(!l||l.section)return l;dev=dev||devCode();
+  if(l.cout_fcfa==null&&l.cout_eur==null){if(dev==='EUR'){l.cout_eur=chfN(l.cout);l.cout_fcfa=0;}else{l.cout_fcfa=chfN(l.cout);l.cout_eur=0;}}
+  if(l.cout_fcfa==null)l.cout_fcfa=0;if(l.cout_eur==null)l.cout_eur=0;
+  if(l.pu_xof==null&&chfN(l.pu)>0)l.pu_xof=dev==='EUR'?chfN(l.pu)*chfTaux():chfN(l.pu);
+  return l;}
+function chfCoutXof(l){chfNorm(l);return chfN(l.cout_fcfa)+chfN(l.cout_eur)*chfTaux();}
+function chfCoutDoc(l,dev){chfNorm(l);dev=dev||devCode();const tx=chfTaux();return dev==='EUR'?r2(chfN(l.cout_eur)+chfN(l.cout_fcfa)/tx):r2(chfN(l.cout_fcfa)+chfN(l.cout_eur)*tx);}
+function chfCoutFcfa(l){chfNorm(l);return chfN(l.cout_fcfa);}
+// Coût saisi directement dans le devis : il va dans la colonne de la devise du devis
+function chfCoutSaisi(l){if(!l||l.section)return;if(devCode()==='EUR'){l.cout_eur=chfN(l.cout);l.cout_fcfa=0;}else{l.cout_fcfa=chfN(l.cout);l.cout_eur=0;}}
+function chfPuXof(l){if(!l||l.section)return;l.pu_xof=devCode()==='EUR'?chfN(l.pu)*chfTaux():chfN(l.pu);}
+// Changement de devise du devis : coûts et prix convertis au taux de la fiche (1 € = 655,957 FCFA par défaut)
+var DOC_DEV_PREC='XOF';
+function docDeviseChange(){
+  const nv=devCode(),av=DOC_DEV_PREC||'XOF';DOC_DEV_PREC=nv;
+  if(av!==nv&&CURRENT_DOC!=='commande'){
+    const conv=chfDevConv(av)&&chfDevConv(nv)&&(av==='EUR'||nv==='EUR');
+    if(conv){const tx=chfTaux();
+      LIGNES.forEach(l=>{if(l.section||(typeof estGrille==='function'&&estGrille(l)))return;chfNorm(l,av);
+        if(chfN(l.cout_fcfa)||chfN(l.cout_eur))l.cout=chfCoutDoc(l,nv);
+        if(l.pu_xof!=null)l.pu=nv==='EUR'?r2(chfN(l.pu_xof)/tx):Math.round(chfN(l.pu_xof));});
+      renderLignes();toast('💱 Montants convertis en '+(nv==='EUR'?'euros':'FCFA')+' au taux 1 € = '+chfFmt(tx,3)+' FCFA',5000);}
+    else if(lignesUtiles().some(l=>chfN(l.pu)>0))toast('ℹ️ Devise '+nv+' : les montants ne sont pas convertis automatiquement (conversion automatique FCFA ↔ euro uniquement)',7000);
+  }
+  recalcDoc();
+}
+// ── Brouillon automatique du devis (protège contre une fermeture accidentelle) ──
+var DOC_BROUILLON_T=null,DOC_BROUILLON_PRET=false;
+function docBrouillonCle(){return 'hti-brouillon-'+(CURRENT_DOC||'doc')+'-'+(EDIT_DOC_ID||'nouveau');}
+function docBrouillonSig(b){return JSON.stringify([b.titre||'',b.devise||'',(b.lignes||[]).filter(l=>String(l.designation||'').trim()).map(l=>[l.designation,chfN(l.qte),chfN(l.pu),chfN(l.cout),chfN(l.cout_fcfa),chfN(l.cout_eur)]),b.fiche||null]);}
+function docBrouillonEtat(){return{t:Date.now(),titre:gv('docTitre'),tiers:gv('docTiers'),clientId:gv('docClientId'),devise:devCode(),coef:gv('docCoef'),lignes:LIGNES,fiche:CHF_FICHE};}
+function docBrouillonSauver(){
+  if(!DOC_BROUILLON_PRET||CURRENT_DOC!=='devis'||!document.getElementById('lignesTable'))return;
+  clearTimeout(DOC_BROUILLON_T);
+  DOC_BROUILLON_T=setTimeout(()=>{try{if(!lignesUtiles().length)return;localStorage.setItem(docBrouillonCle(),JSON.stringify(docBrouillonEtat()));}catch(e){}},700);
+}
+function docBrouillonEffacer(){clearTimeout(DOC_BROUILLON_T);try{localStorage.removeItem(docBrouillonCle());}catch(e){}document.getElementById('docBrouillonBandeau')?.remove();}
+function docBrouillonProposer(){
+  DOC_BROUILLON_PRET=false;
+  try{const b=JSON.parse(localStorage.getItem(docBrouillonCle())||'null');
+    if(b&&b.lignes&&b.lignes.length&&Date.now()-b.t<10*864e5&&docBrouillonSig(b)!==docBrouillonSig(docBrouillonEtat())){
+      const zone=document.getElementById('modalBody'),div=document.createElement('div');div.id='docBrouillonBandeau';div.className='card';
+      div.style.cssText='border-left:4px solid #D97706;margin-bottom:10px;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+      div.innerHTML=`📝 Un brouillon non enregistré de ce devis existe (${esc(new Date(b.t).toLocaleString('fr-FR'))}, ${b.lignes.filter(l=>!l.section&&String(l.designation||'').trim()).length} ligne(s)${b.fiche?', fiche de chiffrage':''}).
+        <button class="btn btn-primary btn-sm" onclick="docBrouillonRestaurer()">Restaurer</button><button class="btn btn-outline btn-sm" onclick="docBrouillonEffacer()">Ignorer</button>`;
+      zone&&zone.prepend(div);}
+  }catch(e){}
+  setTimeout(()=>{DOC_BROUILLON_PRET=true;},300);
+}
+function docBrouillonRestaurer(){
+  let b=null;try{b=JSON.parse(localStorage.getItem(docBrouillonCle())||'null');}catch(e){}if(!b)return;
+  const set=(k,v)=>{const el=document.getElementById(k);if(el&&v!=null)el.value=v;};
+  LIGNES=b.lignes;CHF_FICHE=b.fiche||null;set('docTitre',b.titre);set('docTiers',b.tiers);set('docClientId',b.clientId);set('docDevise',b.devise);set('docCoef',b.coef);
+  DOC_DEV_PREC=b.devise||'XOF';document.getElementById('docBrouillonBandeau')?.remove();
+  renderLignes();recalcDoc();try{docClientChoisi();}catch(e){}toast('✅ Brouillon restauré');
+}
 // ── Calcul ──
 function chfCalcul(F,lignes){
   const tx=chfN(F.taux)||655.957,R={f:{},e:{}};
@@ -22982,7 +23056,9 @@ function chfOuvrir(){
     <div class="chf-body" id="chfBody"></div></div>`;
   document.body.appendChild(w);chfRendu();
 }
-function chfFermer(){document.getElementById('chfOverlay')?.remove();try{renderLignes();recalcDoc();}catch(e){}}
+function chfFermer(){document.getElementById('chfOverlay')?.remove();
+  chfLignes().forEach(l=>{if(chfN(l.cout_fcfa)||chfN(l.cout_eur))l.cout=chfCoutDoc(l);});
+  try{renderLignes();recalcDoc();}catch(e){}}
 function chfRendu(){
   const b=document.getElementById('chfBody');if(!b)return;
   document.querySelectorAll('[data-chft]').forEach(x=>x.setAttribute('aria-selected',String(x.dataset.chft===CHF_ONGLET)));
@@ -22991,14 +23067,14 @@ function chfRendu(){
   let h='';
   if(CHF_ONGLET==='achats'){
     const L=chfLignes();
-    h=`<div class="chf-note">Les achats sont les lignes du devis. Saisissez le coût unitaire d’achat en FCFA et/ou en euros (converti au taux ci-dessous). Le coefficient calculé s’applique à ce coût pour donner le prix de vente.</div>
+    h=`<div class="chf-note">Les achats sont les lignes du devis. Saisissez le coût unitaire d’achat en FCFA et/ou en euros (converti au taux ci-dessous). Le prix de vente est calculé en FCFA ; « Appliquer au devis » le met dans la devise du devis (<b>${devCode()==='EUR'?'euros':devCode()==='XOF'?'FCFA':esc(devCode())}</b>), et vous pouvez ensuite passer le devis d’euros en FCFA ou l’inverse : les prix sont convertis au même taux.${devCode()==='EUR'?' Les coûts saisis dans le devis en euros sont dans la colonne « Coût unit. € ».':''}</div>
     <div class="chf-params"><label>Taux de change 1 € = ${chfIn('taux',{w:90,label:'Taux de change euro'})} FCFA</label><label>Arrondi du prix de vente ${chfIn('arrondi',{w:70,label:'Arrondi'})} FCFA</label></div>
-    <div class="table-wrap"><table class="chf-t"><thead><tr><th>#</th><th>Désignation</th><th>Unité</th><th class="num">Qté</th><th class="num">Coût unit. FCFA</th><th class="num">Coût unit. €</th><th class="num">Coût total (FCFA)</th><th class="num">P.U. vente calculé</th></tr></thead><tbody>
+    <div class="table-wrap"><table class="chf-t"><thead><tr><th>#</th><th>Désignation</th><th>Unité</th><th class="num">Qté</th><th class="num">Coût unit. FCFA</th><th class="num">Coût unit. €</th><th class="num">Coût total (FCFA)</th><th class="num">P.U. vente FCFA</th><th class="num">P.U. vente €</th></tr></thead><tbody>
     ${L.map((l,i)=>{const k=LIGNES.indexOf(l);return `<tr><td>${i+1}</td><td>${esc(l.designation)}</td><td>${esc(l.unite||'')}</td>
       <td><input type="number" class="num" step="any" value="${esc(String(l.qte??1))}" oninput="chfLigne(${k},'qte',this.value)" style="width:70px" aria-label="Quantité"></td>
       <td><input type="number" class="num" step="any" value="${esc(String(r2(chfCoutFcfa(l))))}" oninput="chfLigne(${k},'cout_fcfa',this.value)" style="width:120px" aria-label="Coût unitaire FCFA"></td>
       <td><input type="number" class="num" step="any" value="${esc(String(chfN(l.cout_eur)||0))}" oninput="chfLigne(${k},'cout_eur',this.value)" style="width:100px" aria-label="Coût unitaire euro"></td>
-      <td class="num" id="chfAT${k}"></td><td class="num" id="chfAP${k}"></td></tr>`;}).join('')||'<tr><td colspan="8" class="cell-sub">Ajoutez d’abord les articles dans le devis (catalogue ou « + Ligne »), ou importez un chiffrage Excel.</td></tr>'}
+      <td class="num" id="chfAT${k}"></td><td class="num" id="chfAP${k}"></td><td class="num" id="chfAE${k}"></td></tr>`;}).join('')||'<tr><td colspan="9" class="cell-sub">Ajoutez d’abord les articles dans le devis (catalogue ou « + Ligne »), ou importez un chiffrage Excel.</td></tr>'}
     </tbody></table></div>`;
   }
   if(CHF_ONGLET==='mo'){
@@ -23042,7 +23118,7 @@ function chfRendu(){
   b.innerHTML=h;chfMaj();
 }
 function chfLigne(k,champ,v){const l=LIGNES[k];if(!l)return;l[champ]=chfN(v);
-  if(champ==='cout_fcfa'||champ==='cout_eur'){if(l.cout_fcfa==null)l.cout_fcfa=chfCoutFcfa(l);if(l.cout_eur==null)l.cout_eur=0;l.cout=r2(chfN(l.cout_fcfa)+chfN(l.cout_eur)*chfN(CHF_FICHE.taux));}
+  if(champ==='cout_fcfa'||champ==='cout_eur'){chfNorm(l);l.cout=chfCoutDoc(l);}
   chfMaj();}
 function chfMaj(){
   if(!CHF_FICHE)return;const L=chfLignes(),c=chfCalcul(CHF_FICHE,L),F=CHF_FICHE,fm=n=>chfFmt(n),T=c.T,set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
@@ -23050,7 +23126,8 @@ function chfMaj(){
   if(s)s.innerHTML=`<div><span>Achats</span><b>${fm(T.ach)}</b></div><div><span>Main d’œuvre</span><b>${fm(T.mainOeuvre)}</b></div><div><span>Prix de revient</span><b>${fm(T.pr)}</b></div>
     <div><span>Prix de vente HT</span><b>${fm(T.pv)}</b></div><div><span>Résultat</span><b>${fm(T.res)} <small>(${chfPct(c.m)})</small></b></div>
     <div class="chf-k"><span>Coefficient sur achats</span><b>${c.ok&&c.coef?chfFmt(c.coef,4):'—'}</b></div>`+(c.ok?'':`<div class="chf-err">⚠️ Taux incohérents : marge + frais sur prix de vente ≥ 100 %</div>`);
-  L.forEach(l=>{const k=LIGNES.indexOf(l),cu=chfCoutFcfa(l)+chfN(l.cout_eur)*c.tx;set('chfAT'+k,fm(cu*chfN(l.qte)));set('chfAP'+k,c.coef?fm(chfArrondi(cu*c.coef)):'—');});
+  L.forEach(l=>{const k=LIGNES.indexOf(l),cu=chfCoutXof(l),pv=c.coef?chfArrondi(cu*c.coef):0;set('chfAT'+k,fm(cu*chfN(l.qte)));set('chfAP'+k,c.coef?fm(pv):'—');set('chfAE'+k,c.coef?chfFmt(pv/c.tx,2)+' €':'—');});
+  docBrouillonSauver();
   F.mo.forEach((x,i)=>set('chfMO'+i,fm(c.R.f.moLignes[i]+c.R.e.moLignes[i]*c.tx)));
   F.dep.forEach((x,i)=>set('chfDP'+i,fm(chfN(x.f.n)*chfN(x.f.pu)+chfN(x.e.n)*chfN(x.e.pu)*c.tx)));
   ['st','div','loc'].forEach(li=>F[li].forEach((x,i)=>set('chf'+li+i,fm(chfN(x.f)+chfN(x.e)*c.tx))));
@@ -23089,15 +23166,16 @@ function chfAppliquer(){
   if(!c.ok){toast('❌ Taux incohérents : marge + frais sur prix de vente ≥ 100 %');return;}
   if(!(c.coef>0)){toast('❌ Saisissez le coût d’achat des lignes du devis (onglet Achats)');return;}
   const dev=devCode(),sans=[];let tot=0;
-  L.forEach(l=>{const cu=chfCoutFcfa(l)+chfN(l.cout_eur)*c.tx;if(!(cu>0)){sans.push(l.designation);return;}
-    l.cout=r2(cu);l.coef=Math.round(c.coef*10000)/10000;l.pu_manuel=false;
-    l.pu=dev==='EUR'?r2(cu*c.coef/c.tx):dev==='XOF'||dev==='XAF'?chfArrondi(cu*c.coef):r2(cu*c.coef);
-    tot+=(dev==='EUR'?l.pu*c.tx:l.pu)*chfN(l.qte);});
+  L.forEach(l=>{const cu=chfCoutXof(l);if(!(cu>0)){sans.push(l.designation);return;}
+    const pv=chfArrondi(cu*c.coef);
+    l.pu_xof=pv;l.coef=Math.round(c.coef*10000)/10000;l.pu_manuel=false;l.cout=chfCoutDoc(l,dev);
+    l.pu=dev==='EUR'?r2(pv/c.tx):pv;
+    tot+=pv*chfN(l.qte);});
   const k=document.getElementById('docCoef');if(k)k.value=Math.round(c.coef*10000)/10000;
-  try{renderLignes();recalcDoc();}catch(e){}
+  DOC_DEV_PREC=dev;
   chfFermer();
   const ecart=tot-c.T.pv;
-  toast(`✅ Coefficient ${chfFmt(c.coef,4)} appliqué à ${L.length-sans.length} ligne(s) · prix de vente ${chfFmt(tot)} FCFA HT (écart d’arrondi ${chfFmt(ecart)} FCFA)`+(sans.length?` · ⚠️ ${sans.length} ligne(s) sans coût laissée(s) telle(s) quelle(s)`:'')+(dev!=='XOF'&&dev!=='EUR'&&dev!=='XAF'?' · ⚠️ devise du devis : prix laissés en FCFA':''),10000);
+  toast(`✅ Coefficient ${chfFmt(c.coef,4)} appliqué à ${L.length-sans.length} ligne(s) · prix de vente ${chfFmt(tot)} FCFA HT${dev==='EUR'?' ('+chfFmt(tot/c.tx,2)+' €)':''} · écart d’arrondi ${chfFmt(ecart)} FCFA`+(sans.length?` · ⚠️ ${sans.length} ligne(s) sans coût laissée(s) telle(s) quelle(s)`:'')+(chfDevConv(dev)?'':' · ⚠️ devise '+dev+' : prix laissés en FCFA'),10000);
 }
 // ── Import d'un chiffrage Excel (modèle « CHIFFRAGE » + « FICHE DEVIS ») ──
 function chfImporter(){
@@ -23125,7 +23203,7 @@ function chfLireClasseur(wb){
   const vide=LIGNES.length===0||(LIGNES.length===1&&!String(LIGNES[0].designation||'').trim());
   if(!vide&&!confirm('Remplacer les '+LIGNES.length+' ligne(s) actuelles du devis par les '+nouv.length+' lignes du fichier ?\n(Annuler = les ajouter à la suite)'))LIGNES.push(...[]);else LIGNES.length=0;
   nouv.forEach(x=>{addLigne(x.section?{designation:x.designation,section:true}:{designation:x.designation,qte:x.qte,unite:x.unite,cout:0,coef:1,pu:0});
-    const l=LIGNES[LIGNES.length-1];if(!x.section){l.cout_fcfa=x.cout_fcfa;l.cout_eur=x.cout_eur;l.cout=r2(x.cout_fcfa+x.cout_eur*chfN(CHF_FICHE.taux));}});
+    const l=LIGNES[LIGNES.length-1];if(!x.section){l.cout_fcfa=x.cout_fcfa;l.cout_eur=x.cout_eur;l.pu_xof=null;l.cout=chfCoutDoc(l);}});
   let fiche=false;const nomR=wb.SheetNames.find(n=>/fiche/i.test(n));
   if(nomR){const R=wb.Sheets[nomR],v=a=>{const c=R[a];return c?(typeof c.v==='number'?c.v:numIn(c.v)):0;},t=a=>{const c=R[a];return c?String(c.v??'').trim():'';};
     if(/main d/i.test(t('J16'))||t('K22')){fiche=true;const F=CHF_FICHE;
@@ -23183,7 +23261,7 @@ async function chfPdf(){
   doc.addPage();doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(...NAVY);doc.text(pdfT('Détail des achats et prix de vente (coefficient '+(c.coef?chfFmt(c.coef,4):'—')+')'),12,14);
   doc.autoTable({startY:18,margin:{left:12,right:12},theme:'grid',styles:{fontSize:7.6,cellPadding:1.3,lineColor:[213,224,240]},headStyles:{fillColor:NAVY,textColor:255},
     head:[['#','Désignation','U','Qté','Coût unit. FCFA','Coût unit. €','Coût total FCFA','P.U. vente','P.T. vente'].map(pdfT)],
-    body:L.map((l,i)=>{const cu=chfCoutFcfa(l)+chfN(l.cout_eur)*c.tx,pu=c.coef?chfArrondi(cu*c.coef):0;return [i+1,l.designation,l.unite||'',fm(l.qte),fm(chfCoutFcfa(l)),chfFmt(l.cout_eur,2),fm(cu*chfN(l.qte)),fm(pu),fm(pu*chfN(l.qte))].map(x=>pdfT(String(x)));}),
+    body:L.map((l,i)=>{const cu=chfCoutXof(l),pu=c.coef?chfArrondi(cu*c.coef):0;return [i+1,l.designation,l.unite||'',fm(l.qte),fm(chfCoutFcfa(l)),chfFmt(l.cout_eur,2),fm(cu*chfN(l.qte)),fm(pu),fm(pu*chfN(l.qte))].map(x=>pdfT(String(x)));}),
     columnStyles:{1:{cellWidth:95},3:{halign:'right'},4:{halign:'right'},5:{halign:'right'},6:{halign:'right'},7:{halign:'right'},8:{halign:'right',fontStyle:'bold'}}});
   doc.save(pdfT('Fiche-chiffrage-'+String(gv('docTitre')||'devis').replace(/[^A-Za-z0-9]+/g,'-').slice(0,40))+'.pdf');
 }
