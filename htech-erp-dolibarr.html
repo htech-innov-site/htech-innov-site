@@ -492,6 +492,26 @@ label.grille-sel select{font:inherit;font-size:12px;border:1px solid var(--g200)
 .imp-photo{display:block;width:64px;height:54px;cursor:pointer}
 .imp-photo img{width:64px;height:54px;object-fit:contain;background:#fff;border:1px solid var(--g200);border-radius:8px}
 .imp-photo .vig-vide{height:54px}
+.chf-overlay{position:fixed;inset:0;z-index:2500;background:rgba(10,42,102,.45);display:flex;align-items:stretch;justify-content:center;padding:2vh 1.5vw}
+.chf-box{background:#fff;border-radius:16px;width:min(1400px,100%);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.chf-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--g100,#e5eaf2);flex-wrap:wrap}
+.chf-head strong{font-size:17px;color:var(--navy,#0A2A66)}.chf-actions{display:flex;gap:6px;flex-wrap:wrap}
+.chf-sum{display:flex;gap:8px;flex-wrap:wrap;padding:10px 16px;background:#FFF8E6;border-bottom:1px solid #F0D58C}
+.chf-sum>div{background:#fff;border:1px solid #F0D58C;border-radius:10px;padding:6px 12px;min-width:130px}.chf-sum span{display:block;font-size:11px;color:#7A5B00;font-weight:600}
+.chf-sum b{font-size:15px;color:var(--navy,#0A2A66)}.chf-sum .chf-k{background:#0A2A66;border-color:#0A2A66}.chf-sum .chf-k span{color:#E5B84B}.chf-sum .chf-k b{color:#fff;font-size:18px}
+.chf-err{color:#B91C1C;font-weight:700;align-self:center}
+.chf-tabs{display:flex;gap:4px;padding:8px 16px 0;border-bottom:1px solid var(--g100,#e5eaf2);flex-wrap:wrap}
+.chf-tabs button{border:0;background:none;padding:8px 14px;font:inherit;font-weight:600;color:#5b6b85;border-bottom:3px solid transparent;cursor:pointer}
+.chf-tabs button[aria-selected=true]{color:#0A2A66;border-bottom-color:#E5B84B}
+.chf-body{padding:14px 16px;overflow:auto;flex:1}
+.chf-note{font-size:12.5px;color:#5b6b85;margin-bottom:10px}.chf-h4{margin:16px 0 6px;color:#0A2A66}
+.chf-params{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px;font-size:13px;align-items:center}.chf-params label{display:flex;gap:6px;align-items:center}
+.chf-t{width:100%;border-collapse:collapse;font-size:12.5px}.chf-t th{background:#0A2A66;color:#fff;padding:6px 8px;text-align:left;font-size:11.5px;white-space:nowrap}
+.chf-t th.chf-pf{background:#1565C0;text-align:center}.chf-t th.chf-pe{background:#3F8A1E;text-align:center}
+.chf-t td{padding:4px 6px;border-bottom:1px solid #eef2f8;vertical-align:middle}.chf-t td.num,.chf-t th.num{text-align:right;white-space:nowrap}
+.chf-t input,.chf-t select{padding:4px 6px;font-size:12.5px}
+.chf-t tr.chf-st td{background:#F0F4FA;font-weight:700}.chf-t tr.chf-pv td{background:#FFF3CD;font-weight:800;color:#0A2A66;font-size:13.5px}.chf-t tr.chf-marge td{background:#EEF7E9}
+.chf-ratios{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.chf-ratios>div{border:1px solid #d5e0f0;border-radius:10px;padding:6px 12px}.chf-ratios span{display:block;font-size:11px;color:#5b6b85}.chf-ratios b{color:#0A2A66}
 </style>
 </head>
 <body>
@@ -4444,7 +4464,7 @@ function openModal(type){
     box.style.width='min(1120px,96vw)';DOC_SRC=null;
     document.getElementById('modalBody').innerHTML=buildLignesDoc(def._doc);
     document.getElementById('modalFooter').innerHTML=`<button class="btn btn-outline" onclick="closeModal()">Annuler</button><button class="btn btn-primary" onclick="${def.s}()">💾 Enregistrer</button>`;
-    setTimeout(()=>{LIGNES=[];addLigne();renderProduitOptions();recalcDoc();if(def._doc==='commande')chargerFournisseursSelect();},50);
+    setTimeout(()=>{LIGNES=[];CHF_FICHE=null;addLigne();renderProduitOptions();recalcDoc();if(def._doc==='commande')chargerFournisseursSelect();},50);
   } else if(def.b==='ECRITURE_DOC'){
     box.style.width='760px';
     document.getElementById('modalBody').innerHTML=buildEcritureForm();
@@ -11488,6 +11508,7 @@ function buildLignesDoc(doc){
         <label class="doc-inline grille-sel" title="Qui finance les formations inter-entreprises">Financeur <select id="docFinanceur" onchange="majGrille(false)">${Object.entries(FINANCEURS).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select></label>`}
         ${isBC?'':`<label class="doc-inline chiffrage" title="Coefficient appliqué au coût unitaire pour obtenir le prix de vente — interne, jamais visible par le client">Coefficient <input type="number" id="docCoef" value="1.00" min="0" step="0.01" style="width:70px"/></label>
         <button class="btn btn-outline btn-sm chiffrage" onclick="appliquerCoef()" title="Appliquer ce coefficient à toutes les lignes ayant un coût">Appliquer à toutes les lignes</button>`}
+        ${isDev?`<button class="btn btn-primary btn-sm chiffrage" onclick="chfOuvrir()" title="Chiffrage complet : achats, main d’œuvre, dépenses, frais et marge — calcule le coefficient et l’applique">🧮 Fiche de chiffrage</button>`:''}
         <button class="btn btn-primary btn-sm" onclick="ouvrirCatalogue()">📦 Catalogue</button>
         <button class="btn btn-outline btn-sm" onclick="addLigne()">+ Ligne</button>
         <button class="btn btn-outline btn-sm" onclick="addLigne({designation:'',section:true})" title="Titre de section (sans montant)">+ Section</button>
@@ -11773,7 +11794,7 @@ function getDocData(){
   const lignes=src.map(l=>l.section?{designation:l.designation,section:true}:{ref:l.ref||'',designation:l.designation.trim(),description:(l.description||'').trim(),image:l.image||'',
     qte:numIn(l.qte),unite:l.unite||'u',pu:numIn(l.pu),remise:numIn(l.remise)});
   const ch=CURRENT_DOC==='commande'?null:{...chiffrageInterne(),lignes:src.map(l=>l.section?null:{cout:numIn(l.cout),coef:numIn(l.coef),produit_id:l.produit_id||null,
-    mode:l.mode||null,tarifMode:l.tarifMode||null,pu_manuel:!!l.pu_manuel})};
+    mode:l.mode||null,tarifMode:l.tarifMode||null,pu_manuel:!!l.pu_manuel,cout_fcfa:l.cout_fcfa??null,cout_eur:l.cout_eur??null}),fiche:CURRENT_DOC==='devis'&&CHF_FICHE?CHF_FICHE:null};
   const o=docOptions();
   const t=calcTotaux(lignes.filter(l=>!l.section),o);
   return{
@@ -11805,8 +11826,12 @@ var _CHIFFRAGE_ALERTE=false;
 async function idParReference(table,ref){try{const{data}=await sb.from(table).select('id').eq('reference',ref).maybeSingle();return data?.id||null;}catch(e){logErr(e);return null;}}
 async function sauverChiffrage(docType,docId,ch){
   if(!ch||!docId)return;
-  const{error}=await sb.from('chiffrages').upsert({doc_type:docType,doc_id:docId,coef_global:ch.coef_global,lignes:ch.lignes,cout_total:ch.cout_total,
-    vente_ht:ch.vente_ht,marge:ch.marge,updated_at:new Date().toISOString()},{onConflict:'doc_type,doc_id'});
+  const row={doc_type:docType,doc_id:docId,coef_global:ch.coef_global,lignes:ch.lignes,cout_total:ch.cout_total,
+    vente_ht:ch.vente_ht,marge:ch.marge,updated_at:new Date().toISOString()};
+  if(ch.fiche)row.fiche=ch.fiche;
+  let{error}=await sb.from('chiffrages').upsert(row,{onConflict:'doc_type,doc_id'});
+  if(error&&row.fiche&&/fiche/.test(error.message||'')){delete row.fiche;({error}=await sb.from('chiffrages').upsert(row,{onConflict:'doc_type,doc_id'}));
+    toast('⚠ Devis enregistré, mais la fiche de chiffrage non : exécutez migration-fiche-chiffrage.sql',9000);}
   if(error){logErr(error);if(!_CHIFFRAGE_ALERTE){_CHIFFRAGE_ALERTE=true;toast('⚠ Document enregistré, mais le chiffrage interne non : lancez 06_catalogue_chiffrage.sql');}}
 }
 async function chargerChiffrage(docType,docId){
@@ -11853,7 +11878,9 @@ async function editDocLignes(docType,id){
   setTimeout(async()=>{
     LIGNES=Array.isArray(d.lignes)&&d.lignes.length?JSON.parse(JSON.stringify(d.lignes)):[{ref:'',designation:'',qte:1,pu:0}];
     const ch=await chargerChiffrage(docType,id);
-    if(ch){(ch.lignes||[]).forEach((x,i)=>{if(x&&LIGNES[i])Object.assign(LIGNES[i],{cout:x.cout,coef:x.coef,produit_id:x.produit_id,mode:x.mode||undefined,tarifMode:x.tarifMode||undefined,pu_manuel:!!x.pu_manuel});});
+    CHF_FICHE=docType==='devis'&&ch&&ch.fiche?ch.fiche:null;
+    if(ch){(ch.lignes||[]).forEach((x,i)=>{if(x&&LIGNES[i])Object.assign(LIGNES[i],{cout:x.cout,coef:x.coef,produit_id:x.produit_id,mode:x.mode||undefined,tarifMode:x.tarifMode||undefined,pu_manuel:!!x.pu_manuel,
+      cout_fcfa:x.cout_fcfa??undefined,cout_eur:x.cout_eur??undefined});});
       const k=document.getElementById('docCoef');if(k&&ch.coef_global)k.value=ch.coef_global;}
     if(d.categorie_tarifaire&&document.getElementById('docCatTarif'))document.getElementById('docCatTarif').value=d.categorie_tarifaire;
     if(d.financeur&&document.getElementById('docFinanceur'))document.getElementById('docFinanceur').value=d.financeur;
@@ -22866,6 +22893,299 @@ async function htaPdf(id,lang){
   const x=await htaDeposerPdf(c,lang);
   if(x.erreur)toast('⚠️ PDF non enregistré dans le stockage : '+x.erreur.message,9000);
   x.doc.save(pdfT('Certificat-'+c.numero+(lang==='en'?'-EN':'')+'-'+String(c.titulaire||'').replace(/[^A-Za-z0-9]+/g,'-'))+'.pdf');
+}
+
+</script>
+<script>
+// ══════════════════════════════════════════════════════════════════════
+// FICHE DE CHIFFRAGE (devis) — achats, main d'œuvre, dépenses, frais et marge, part FCFA et part euro.
+// Calcule le prix de revient, le prix de vente et le coefficient sur achats, puis l'applique aux lignes du devis.
+// Données internes : stockées avec le chiffrage du devis (table « chiffrages », colonne « fiche »), jamais sur le document client.
+// ══════════════════════════════════════════════════════════════════════
+var CHF_FICHE=null,CHF_ONGLET='achats';
+const CHF_BASES={achats:'des achats (part de la ligne)',achats_eur:'des achats en euros (convertis, part FCFA)',st_ext:'de la sous-traitance externe',st_int:'de la sous-traitance interne',
+  pri:'du prix de revient intermédiaire',pv:'du prix de vente'};
+function chfDefaut(){
+  const p=(f,e)=>({f:f||0,e:e||0});
+  const mo=(lib,taux,enc)=>({lib,enc:!!enc,f:{hn:0,taux,hm:0,maj:0.03},e:{hn:0,taux:0,hm:0,maj:0.03}});
+  return{v:1,taux:655.957,arrondi:100,offre:'Ferme',delai:'',debut:'',responsable:'',indice:'',notes:'',
+    mo:[mo("Responsables d'affaires",42000,true),mo('Ingénieurs travaux',24000,true),mo('Techniciens études',16000),mo('Techniciens travaux',16000),
+        mo("Chefs d'équipe",13000),mo('Ouvriers',3000),mo('Journaliers',3000),mo('Détaché encadrement',17000,true),mo('Détaché chantier',9000),mo('Provision / augmentations',0)],
+    dep:[{lib:'Déplacement et indemnité RA',unite:'jours',f:{n:0,pu:0},e:{n:0,pu:0}},{lib:'Déplacement et indemnité RC',unite:'jours',f:{n:0,pu:0},e:{n:0,pu:0}},
+         {lib:'Déplacement et indemnité ouvriers',unite:'heures',f:{n:0,pu:0},e:{n:0,pu:0}}],
+    st:[{lib:'Sous-traitance externe',type:'ext',...p()},{lib:'Sous-traitance interne',type:'int',...p()}],
+    div:['Transport matériel','Hébergement / formation','Notes de frais','Hébergement encadrement et ouvriers','Location véhicule','Gasoil','Avion','Outillage','Caution bancaire','Base vie'].map(l=>({lib:l,...p()})),
+    loc:[{lib:'Location interne',...p()},{lib:'Location externe',...p()}],
+    frais:[{lib:'Frais généraux sur achats',base:'achats',taux:0.05},{lib:'Frais généraux sur sous-traitance externe',base:'st_ext',taux:0.05},
+      {lib:'Frais généraux sur sous-traitance interne',base:'st_int',taux:0.05},{lib:'Frais de transit et droits de douane',base:'achats_eur',taux:0.25},
+      {lib:'Frais extérieurs (prorata, pilotage…)',base:'pv',taux:0},{lib:'Risques fiscaux',base:'pv',taux:0},{lib:'Aléas et garantie',base:'pv',taux:0.04},
+      {lib:'Frais de devis sans suite',base:'pri',taux:0.05},{lib:'Frais financiers',base:'pri',taux:0.02},{lib:'Frais de groupe',base:'pri',taux:0.0227}],
+    marge:0.05};
+}
+function chfN(v){return numIn(v);}
+function chfLignes(){return (typeof LIGNES!=='undefined'?LIGNES:[]).filter(l=>!l.section&&String(l.designation||'').trim()&&!(typeof estGrille==='function'&&estGrille(l)));}
+function chfCoutFcfa(l){return l.cout_fcfa!=null?chfN(l.cout_fcfa):(l.cout_eur!=null?Math.max(0,chfN(l.cout)-chfN(l.cout_eur)*chfN(CHF_FICHE?.taux||655.957)):chfN(l.cout));}
+// ── Calcul ──
+function chfCalcul(F,lignes){
+  const tx=chfN(F.taux)||655.957,R={f:{},e:{}};
+  const S=(a,fn)=>a.reduce((s,x)=>s+fn(x),0);
+  const achF=S(lignes,l=>chfN(l.qte)*chfCoutFcfa(l)),achE=S(lignes,l=>chfN(l.qte)*chfN(l.cout_eur));
+  const p=S(F.frais.filter(x=>x.base==='pv'),x=>chfN(x.taux)),s=S(F.frais.filter(x=>x.base==='pri'),x=>chfN(x.taux)),m=chfN(F.marge);
+  for(const k of ['f','e']){const r=R[k];
+    r.moLignes=F.mo.map(x=>chfN(x[k].hn)*chfN(x[k].taux)+chfN(x[k].hm)*chfN(x[k].taux)*(1+chfN(x[k].maj)));
+    r.mo=S(r.moLignes,x=>x);r.moEnc=S(F.mo.map((x,i)=>x.enc?r.moLignes[i]:0),x=>x);
+    r.heures=S(F.mo,x=>chfN(x[k].hn)+chfN(x[k].hm));
+    r.dep=S(F.dep,x=>chfN(x[k].n)*chfN(x[k].pu));
+    r.ach=k==='f'?achF:achE;
+    r.stExt=S(F.st.filter(x=>x.type==='ext'),x=>chfN(x[k]));r.stInt=S(F.st.filter(x=>x.type!=='ext'),x=>chfN(x[k]));
+    r.div=S(F.div,x=>chfN(x[k]));r.loc=S(F.loc,x=>chfN(x[k]));
+    r.frais=F.frais.map(x=>{const t=chfN(x.taux);return x.base==='achats'?t*r.ach:x.base==='st_ext'?t*r.stExt:x.base==='st_int'?t*r.stInt:x.base==='achats_eur'?(k==='f'?t*achE*tx:0):0;});
+    r.mainOeuvre=r.mo+r.dep;
+    const base0=r.mainOeuvre+r.ach+r.stExt+r.stInt+r.div+r.loc+S(r.frais,x=>x);
+    const den=1-m-p*(1+s);r.ok=den>0;
+    r.pv=r.ok?base0*(1+s)/den:0;
+    F.frais.forEach((x,i)=>{if(x.base==='pv')r.frais[i]=chfN(x.taux)*r.pv;});
+    r.autres=r.ach+r.stExt+r.stInt+r.div+r.loc+S(F.frais.map((x,i)=>x.base==='pri'?0:r.frais[i]),x=>x);
+    r.pri=r.mainOeuvre+r.autres;
+    F.frais.forEach((x,i)=>{if(x.base==='pri')r.frais[i]=chfN(x.taux)*r.pri;});
+    r.pr=r.pri+S(F.frais.map((x,i)=>x.base==='pri'?r.frais[i]:0),x=>x);
+    r.res=r.pv-r.pr;
+  }
+  const C=k=>R.f[k]+R.e[k]*tx,T={};
+  ['mo','moEnc','dep','mainOeuvre','ach','stExt','stInt','div','loc','autres','pri','pr','res','pv'].forEach(k=>T[k]=C(k));
+  T.frais=F.frais.map((x,i)=>R.f.frais[i]+R.e.frais[i]*tx);
+  const coef=T.ach>0?T.pv/T.ach:0;
+  return{tx,R,T,coef,ok:R.f.ok&&R.e.ok,p,s,m,
+    ratios:{moEnc:T.pri?T.moEnc/T.pri:0,moExec:T.pri?(T.mo-T.moEnc)/T.pri:0,autres:T.pri?T.autres/T.pri:0,partF:T.pv?R.f.pv/T.pv:0,partE:T.pv?R.e.pv*tx/T.pv:0}};
+}
+// ── Interface ──
+function chfFmt(n,dec){const v=Number(n)||0;return v.toLocaleString('fr-FR',{minimumFractionDigits:dec||0,maximumFractionDigits:dec||0}).replace(/ | /g,' ');}
+function chfPct(n){return chfFmt((Number(n)||0)*100,2).replace(/,00$/,'')+' %';}
+function chfGet(path){return path.split('.').reduce((o,k)=>o==null?o:o[k],CHF_FICHE);}
+function chfSet(path,v,num){const ks=path.split('.'),last=ks.pop();const o=ks.reduce((o,k)=>o[k],CHF_FICHE);o[last]=num?chfN(v):v;chfMaj();}
+function chfPctSet(path,v){const ks=path.split('.'),last=ks.pop();ks.reduce((o,k)=>o[k],CHF_FICHE)[last]=chfN(v)/100;chfMaj();}
+function chfIn(path,opts){opts=opts||{};const v=chfGet(path);
+  if(opts.pct)return `<input type="number" class="num" step="0.01" value="${esc(String(r2((Number(v)||0)*100)))}" oninput="chfPctSet('${path}',this.value)" aria-label="${esc(opts.label||'Taux')}" style="width:${opts.w||70}px">`;
+  if(opts.txt)return `<input type="text" value="${esc(v??'')}" oninput="chfSet('${path}',this.value)" aria-label="${esc(opts.label||'Libellé')}" style="width:100%;min-width:${opts.w||160}px">`;
+  return `<input type="number" class="num" step="any" value="${esc(String(v??0))}" oninput="chfSet('${path}',this.value,true)" aria-label="${esc(opts.label||'Valeur')}" style="width:${opts.w||100}px">`;}
+function chfOuvrir(){
+  if(CURRENT_DOC!=='devis'){toast('ℹ️ La fiche de chiffrage est disponible sur les devis');return;}
+  if(!CHF_FICHE)CHF_FICHE=chfDefaut();
+  document.getElementById('chfOverlay')?.remove();
+  const w=document.createElement('div');w.id='chfOverlay';w.className='chf-overlay';w.setAttribute('role','dialog');w.setAttribute('aria-label','Fiche de chiffrage');
+  w.innerHTML=`<div class="chf-box"><div class="chf-head"><div><strong>🧮 Fiche de chiffrage</strong><div class="cell-sub" style="margin:0">${esc(gv('docTitre')||'Devis en cours')} · interne, jamais visible par le client</div></div>
+    <div class="chf-actions"><button class="btn btn-outline btn-sm" onclick="chfImporter()">📥 Importer un chiffrage Excel</button><button class="btn btn-outline btn-sm" onclick="chfPdf()">📄 Fiche PDF</button>
+    <button class="btn btn-outline btn-sm" onclick="if(confirm('Remettre la fiche aux valeurs par défaut ? Les lignes d’achat du devis sont conservées.')){CHF_FICHE=chfDefaut();chfRendu();}">↺ Valeurs par défaut</button>
+    <button class="btn btn-primary btn-sm" onclick="chfAppliquer()">✅ Appliquer au devis</button><button class="btn btn-outline btn-sm" onclick="chfFermer()" aria-label="Fermer">✕</button></div></div>
+    <div class="chf-sum" id="chfSum"></div>
+    <div class="chf-tabs" role="tablist">${[['achats','1. Achats'],['mo','2. Main d’œuvre'],['dep','3. Sous-traitance et dépenses'],['frais','4. Frais et marge'],['synthese','Synthèse']].map(([k,l])=>`<button role="tab" data-chft="${k}" aria-selected="${CHF_ONGLET===k}" onclick="CHF_ONGLET='${k}';chfRendu()">${l}</button>`).join('')}</div>
+    <div class="chf-body" id="chfBody"></div></div>`;
+  document.body.appendChild(w);chfRendu();
+}
+function chfFermer(){document.getElementById('chfOverlay')?.remove();try{renderLignes();recalcDoc();}catch(e){}}
+function chfRendu(){
+  const b=document.getElementById('chfBody');if(!b)return;
+  document.querySelectorAll('[data-chft]').forEach(x=>x.setAttribute('aria-selected',String(x.dataset.chft===CHF_ONGLET)));
+  const F=CHF_FICHE,parts=`<th class="num">Part FCFA</th><th class="num">Part euro</th>`;
+  const suppr=(liste,i)=>`<button class="btn btn-outline btn-sm" title="Supprimer la ligne" onclick="CHF_FICHE.${liste}.splice(${i},1);chfRendu()">🗑</button>`;
+  let h='';
+  if(CHF_ONGLET==='achats'){
+    const L=chfLignes();
+    h=`<div class="chf-note">Les achats sont les lignes du devis. Saisissez le coût unitaire d’achat en FCFA et/ou en euros (converti au taux ci-dessous). Le coefficient calculé s’applique à ce coût pour donner le prix de vente.</div>
+    <div class="chf-params"><label>Taux de change 1 € = ${chfIn('taux',{w:90,label:'Taux de change euro'})} FCFA</label><label>Arrondi du prix de vente ${chfIn('arrondi',{w:70,label:'Arrondi'})} FCFA</label></div>
+    <div class="table-wrap"><table class="chf-t"><thead><tr><th>#</th><th>Désignation</th><th>Unité</th><th class="num">Qté</th><th class="num">Coût unit. FCFA</th><th class="num">Coût unit. €</th><th class="num">Coût total (FCFA)</th><th class="num">P.U. vente calculé</th></tr></thead><tbody>
+    ${L.map((l,i)=>{const k=LIGNES.indexOf(l);return `<tr><td>${i+1}</td><td>${esc(l.designation)}</td><td>${esc(l.unite||'')}</td>
+      <td><input type="number" class="num" step="any" value="${esc(String(l.qte??1))}" oninput="chfLigne(${k},'qte',this.value)" style="width:70px" aria-label="Quantité"></td>
+      <td><input type="number" class="num" step="any" value="${esc(String(r2(chfCoutFcfa(l))))}" oninput="chfLigne(${k},'cout_fcfa',this.value)" style="width:120px" aria-label="Coût unitaire FCFA"></td>
+      <td><input type="number" class="num" step="any" value="${esc(String(chfN(l.cout_eur)||0))}" oninput="chfLigne(${k},'cout_eur',this.value)" style="width:100px" aria-label="Coût unitaire euro"></td>
+      <td class="num" id="chfAT${k}"></td><td class="num" id="chfAP${k}"></td></tr>`;}).join('')||'<tr><td colspan="8" class="cell-sub">Ajoutez d’abord les articles dans le devis (catalogue ou « + Ligne »), ou importez un chiffrage Excel.</td></tr>'}
+    </tbody></table></div>`;
+  }
+  if(CHF_ONGLET==='mo'){
+    h=`<div class="chf-note">Heures normales × taux + heures majorées × taux × (1 + majoration). Cochez « Enc. » pour l’encadrement (ratio MO encadrement / PRI). Libellés et taux modifiables.</div>
+    <div class="table-wrap"><table class="chf-t"><thead><tr><th rowspan="2">Section</th><th rowspan="2">Enc.</th><th colspan="4" class="chf-pf">Part FCFA</th><th colspan="4" class="chf-pe">Part euro</th><th rowspan="2" class="num">Total (FCFA)</th><th rowspan="2"></th></tr>
+      <tr><th class="num">H. normales</th><th class="num">Taux /h</th><th class="num">H. majorées</th><th class="num">Major. %</th><th class="num">H. normales</th><th class="num">Taux €/h</th><th class="num">H. majorées</th><th class="num">Major. %</th></tr></thead><tbody>
+    ${F.mo.map((x,i)=>`<tr><td>${chfIn(`mo.${i}.lib`,{txt:1})}</td><td style="text-align:center"><input type="checkbox" ${x.enc?'checked':''} onchange="CHF_FICHE.mo[${i}].enc=this.checked;chfMaj()" aria-label="Encadrement"></td>
+      <td>${chfIn(`mo.${i}.f.hn`,{w:70})}</td><td>${chfIn(`mo.${i}.f.taux`,{w:90})}</td><td>${chfIn(`mo.${i}.f.hm`,{w:70})}</td><td>${chfIn(`mo.${i}.f.maj`,{pct:1,w:60})}</td>
+      <td>${chfIn(`mo.${i}.e.hn`,{w:70})}</td><td>${chfIn(`mo.${i}.e.taux`,{w:80})}</td><td>${chfIn(`mo.${i}.e.hm`,{w:70})}</td><td>${chfIn(`mo.${i}.e.maj`,{pct:1,w:60})}</td>
+      <td class="num" id="chfMO${i}"></td><td>${suppr('mo',i)}</td></tr>`).join('')}
+    </tbody></table></div><button class="btn btn-outline btn-sm" onclick="CHF_FICHE.mo.push({lib:'Nouvelle section',enc:false,f:{hn:0,taux:0,hm:0,maj:0.03},e:{hn:0,taux:0,hm:0,maj:0.03}});chfRendu()">+ Section de main d’œuvre</button>
+    <h4 class="chf-h4">Déplacements et indemnités</h4>
+    <div class="table-wrap"><table class="chf-t"><thead><tr><th>Libellé</th><th>Unité</th><th class="num">Nombre (FCFA)</th><th class="num">Prix unit. FCFA</th><th class="num">Nombre (€)</th><th class="num">Prix unit. €</th><th class="num">Total (FCFA)</th><th></th></tr></thead><tbody>
+    ${F.dep.map((x,i)=>`<tr><td>${chfIn(`dep.${i}.lib`,{txt:1})}</td><td><select onchange="CHF_FICHE.dep[${i}].unite=this.value" aria-label="Unité">${['mois','jours','heures','forfait'].map(u=>`<option ${u===x.unite?'selected':''}>${u}</option>`).join('')}</select></td>
+      <td>${chfIn(`dep.${i}.f.n`,{w:70})}</td><td>${chfIn(`dep.${i}.f.pu`,{w:100})}</td><td>${chfIn(`dep.${i}.e.n`,{w:70})}</td><td>${chfIn(`dep.${i}.e.pu`,{w:90})}</td><td class="num" id="chfDP${i}"></td><td>${suppr('dep',i)}</td></tr>`).join('')}
+    </tbody></table></div><button class="btn btn-outline btn-sm" onclick="CHF_FICHE.dep.push({lib:'Déplacement',unite:'jours',f:{n:0,pu:0},e:{n:0,pu:0}});chfRendu()">+ Déplacement</button>`;
+  }
+  if(CHF_ONGLET==='dep'){
+    const bloc=(titre,liste,ajout,extra)=>`<h4 class="chf-h4">${titre}</h4><div class="table-wrap"><table class="chf-t"><thead><tr><th>Libellé</th>${extra?'<th>Type</th>':''}${parts}<th class="num">Total (FCFA)</th><th></th></tr></thead><tbody>
+      ${F[liste].map((x,i)=>`<tr><td>${chfIn(`${liste}.${i}.lib`,{txt:1})}</td>${extra?`<td><select onchange="CHF_FICHE.${liste}[${i}].type=this.value;chfMaj()" aria-label="Type"><option value="ext" ${x.type==='ext'?'selected':''}>Externe</option><option value="int" ${x.type!=='ext'?'selected':''}>Interne</option></select></td>`:''}
+        <td>${chfIn(`${liste}.${i}.f`,{w:130})}</td><td>${chfIn(`${liste}.${i}.e`,{w:110})}</td><td class="num" id="chf${liste}${i}"></td><td>${suppr(liste,i)}</td></tr>`).join('')}
+      </tbody></table></div><button class="btn btn-outline btn-sm" onclick="CHF_FICHE.${liste}.push(${ajout});chfRendu()">+ Ligne</button>`;
+    h=bloc('Sous-traitance','st',`{lib:'Sous-traitance',type:'ext',f:0,e:0}`,true)+bloc('Dépenses diverses','div',`{lib:'Dépense',f:0,e:0}`)+bloc('Locations','loc',`{lib:'Location',f:0,e:0}`);
+  }
+  if(CHF_ONGLET==='frais'){
+    h=`<div class="chf-note">Chaque frais s’applique à une base. Les frais « du prix de vente » (aléas, risques…) et la marge sont calculés directement, sans copier-coller du prix de vente.</div>
+    <div class="table-wrap"><table class="chf-t"><thead><tr><th>Libellé</th><th class="num">Taux %</th><th>Base</th><th class="num">Part FCFA</th><th class="num">Part euro</th><th class="num">Total (FCFA)</th><th></th></tr></thead><tbody>
+    ${F.frais.map((x,i)=>`<tr><td>${chfIn(`frais.${i}.lib`,{txt:1,w:220})}</td><td>${chfIn(`frais.${i}.taux`,{pct:1})}</td>
+      <td><select onchange="CHF_FICHE.frais[${i}].base=this.value;chfMaj()" aria-label="Base">${Object.entries(CHF_BASES).map(([k,v])=>`<option value="${k}" ${k===x.base?'selected':''}>${esc(v)}</option>`).join('')}</select></td>
+      <td class="num" id="chfFRf${i}"></td><td class="num" id="chfFRe${i}"></td><td class="num" id="chfFR${i}"></td><td>${suppr('frais',i)}</td></tr>`).join('')}
+    <tr class="chf-marge"><td><b>Résultat (marge)</b></td><td>${chfIn('marge',{pct:1})}</td><td>du prix de vente</td><td class="num" id="chfRESf"></td><td class="num" id="chfRESe"></td><td class="num" id="chfRES"></td><td></td></tr>
+    </tbody></table></div><button class="btn btn-outline btn-sm" onclick="CHF_FICHE.frais.push({lib:'Autres frais',base:'pri',taux:0});chfRendu()">+ Frais</button>`;
+  }
+  if(CHF_ONGLET==='synthese'){
+    h=`<div id="chfSynth"></div><div class="chf-params" style="margin-top:12px">
+      <label>Offre <select onchange="CHF_FICHE.offre=this.value">${['Ferme','Actualisable','Révisable'].map(o=>`<option ${o===F.offre?'selected':''}>${o}</option>`).join('')}</select></label>
+      <label>Délai de réalisation ${chfIn('delai',{txt:1,w:120})}</label><label>Début du projet ${chfIn('debut',{txt:1,w:120})}</label>
+      <label>Responsable d’affaire ${chfIn('responsable',{txt:1,w:160})}</label><label>Indice ${chfIn('indice',{txt:1,w:60})}</label></div>
+      <div class="form-field" style="margin-top:10px"><label for="chfNotes">Remarques (fiche interne)</label><textarea id="chfNotes" oninput="CHF_FICHE.notes=this.value">${esc(F.notes||'')}</textarea></div>`;
+  }
+  b.innerHTML=h;chfMaj();
+}
+function chfLigne(k,champ,v){const l=LIGNES[k];if(!l)return;l[champ]=chfN(v);
+  if(champ==='cout_fcfa'||champ==='cout_eur'){if(l.cout_fcfa==null)l.cout_fcfa=chfCoutFcfa(l);if(l.cout_eur==null)l.cout_eur=0;l.cout=r2(chfN(l.cout_fcfa)+chfN(l.cout_eur)*chfN(CHF_FICHE.taux));}
+  chfMaj();}
+function chfMaj(){
+  if(!CHF_FICHE)return;const L=chfLignes(),c=chfCalcul(CHF_FICHE,L),F=CHF_FICHE,fm=n=>chfFmt(n),T=c.T,set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+  const s=document.getElementById('chfSum');
+  if(s)s.innerHTML=`<div><span>Achats</span><b>${fm(T.ach)}</b></div><div><span>Main d’œuvre</span><b>${fm(T.mainOeuvre)}</b></div><div><span>Prix de revient</span><b>${fm(T.pr)}</b></div>
+    <div><span>Prix de vente HT</span><b>${fm(T.pv)}</b></div><div><span>Résultat</span><b>${fm(T.res)} <small>(${chfPct(c.m)})</small></b></div>
+    <div class="chf-k"><span>Coefficient sur achats</span><b>${c.ok&&c.coef?chfFmt(c.coef,4):'—'}</b></div>`+(c.ok?'':`<div class="chf-err">⚠️ Taux incohérents : marge + frais sur prix de vente ≥ 100 %</div>`);
+  L.forEach(l=>{const k=LIGNES.indexOf(l),cu=chfCoutFcfa(l)+chfN(l.cout_eur)*c.tx;set('chfAT'+k,fm(cu*chfN(l.qte)));set('chfAP'+k,c.coef?fm(chfArrondi(cu*c.coef)):'—');});
+  F.mo.forEach((x,i)=>set('chfMO'+i,fm(c.R.f.moLignes[i]+c.R.e.moLignes[i]*c.tx)));
+  F.dep.forEach((x,i)=>set('chfDP'+i,fm(chfN(x.f.n)*chfN(x.f.pu)+chfN(x.e.n)*chfN(x.e.pu)*c.tx)));
+  ['st','div','loc'].forEach(li=>F[li].forEach((x,i)=>set('chf'+li+i,fm(chfN(x.f)+chfN(x.e)*c.tx))));
+  F.frais.forEach((x,i)=>{set('chfFRf'+i,fm(c.R.f.frais[i]));set('chfFRe'+i,chfFmt(c.R.e.frais[i],2)+' €');set('chfFR'+i,fm(T.frais[i]));});
+  set('chfRESf',fm(c.R.f.res));set('chfRESe',chfFmt(c.R.e.res,2)+' €');set('chfRES',fm(T.res));
+  const sy=document.getElementById('chfSynth');if(sy)sy.innerHTML=chfSyntheseHtml(c);
+}
+function chfArrondi(v){const a=chfN(CHF_FICHE?.arrondi);return a>0?Math.round(v/a)*a:Math.round(v);}
+function chfRows(c){
+  const R=c.R,T=c.T,F=CHF_FICHE,rows=[];
+  rows.push(['Main d’œuvre (heures)',R.f.mo,R.e.mo,T.mo]);rows.push(['Déplacements et indemnités',R.f.dep,R.e.dep,T.dep]);
+  rows.push(['S/TOTAL MAIN D’ŒUVRE',R.f.mainOeuvre,R.e.mainOeuvre,T.mainOeuvre,1]);
+  rows.push(['Achats',R.f.ach,R.e.ach,T.ach]);rows.push(['Sous-traitance externe',R.f.stExt,R.e.stExt,T.stExt]);rows.push(['Sous-traitance interne',R.f.stInt,R.e.stInt,T.stInt]);
+  rows.push(['Dépenses diverses',R.f.div,R.e.div,T.div]);rows.push(['Locations',R.f.loc,R.e.loc,T.loc]);
+  F.frais.forEach((x,i)=>{if(x.base!=='pri'&&(T.frais[i]||chfN(x.taux)))rows.push([x.lib+' ('+chfPct(x.taux)+')',R.f.frais[i],R.e.frais[i],T.frais[i]]);});
+  rows.push(['S/TOTAL AUTRES DÉPENSES',R.f.autres,R.e.autres,T.autres,1]);
+  rows.push(['PRIX DE REVIENT INTERMÉDIAIRE',R.f.pri,R.e.pri,T.pri,1]);
+  F.frais.forEach((x,i)=>{if(x.base==='pri'&&(T.frais[i]||chfN(x.taux)))rows.push([x.lib+' ('+chfPct(x.taux)+')',R.f.frais[i],R.e.frais[i],T.frais[i]]);});
+  rows.push(['PRIX DE REVIENT',R.f.pr,R.e.pr,T.pr,1]);rows.push(['RÉSULTAT ('+chfPct(c.m)+' du prix de vente)',R.f.res,R.e.res,T.res]);
+  rows.push(['PRIX DE VENTE HT',R.f.pv,R.e.pv,T.pv,2]);
+  return rows;
+}
+function chfSyntheseHtml(c){
+  const fm=n=>chfFmt(n),rt=c.ratios;
+  return `<div class="table-wrap"><table class="chf-t chf-syn"><thead><tr><th>Récapitulatif</th><th class="num">Part FCFA</th><th class="num">Part euro</th><th class="num">Total consolidé (FCFA)</th><th class="num">Total consolidé (€)</th></tr></thead><tbody>
+    ${chfRows(c).map(r=>`<tr class="${r[4]===2?'chf-pv':r[4]?'chf-st':''}"><td>${esc(r[0])}</td><td class="num">${fm(r[1])}</td><td class="num">${chfFmt(r[2],2)} €</td><td class="num">${fm(r[3])}</td><td class="num">${chfFmt(r[3]/c.tx,2)} €</td></tr>`).join('')}
+  </tbody></table></div>
+  <div class="chf-ratios"><div><span>Coefficient sur achats</span><b>${c.coef?chfFmt(c.coef,4):'—'}</b></div><div><span>MO encadrement / PRI</span><b>${chfPct(rt.moEnc)}</b></div>
+    <div><span>MO exécution / PRI</span><b>${chfPct(rt.moExec)}</b></div><div><span>Autres dépenses / PRI</span><b>${chfPct(rt.autres)}</b></div>
+    <div><span>Part FCFA du prix de vente</span><b>${chfPct(rt.partF)}</b></div><div><span>Part euro du prix de vente</span><b>${chfPct(rt.partE)}</b></div>
+    <div><span>Heures (FCFA / €)</span><b>${chfFmt(c.R.f.heures)} h / ${chfFmt(c.R.e.heures)} h</b></div></div>`;
+}
+// ── Application au devis : coût × coefficient, arrondi ──
+function chfAppliquer(){
+  const L=chfLignes(),c=chfCalcul(CHF_FICHE,L);
+  if(!c.ok){toast('❌ Taux incohérents : marge + frais sur prix de vente ≥ 100 %');return;}
+  if(!(c.coef>0)){toast('❌ Saisissez le coût d’achat des lignes du devis (onglet Achats)');return;}
+  const dev=devCode(),sans=[];let tot=0;
+  L.forEach(l=>{const cu=chfCoutFcfa(l)+chfN(l.cout_eur)*c.tx;if(!(cu>0)){sans.push(l.designation);return;}
+    l.cout=r2(cu);l.coef=Math.round(c.coef*10000)/10000;l.pu_manuel=false;
+    l.pu=dev==='EUR'?r2(cu*c.coef/c.tx):dev==='XOF'||dev==='XAF'?chfArrondi(cu*c.coef):r2(cu*c.coef);
+    tot+=(dev==='EUR'?l.pu*c.tx:l.pu)*chfN(l.qte);});
+  const k=document.getElementById('docCoef');if(k)k.value=Math.round(c.coef*10000)/10000;
+  try{renderLignes();recalcDoc();}catch(e){}
+  chfFermer();
+  const ecart=tot-c.T.pv;
+  toast(`✅ Coefficient ${chfFmt(c.coef,4)} appliqué à ${L.length-sans.length} ligne(s) · prix de vente ${chfFmt(tot)} FCFA HT (écart d’arrondi ${chfFmt(ecart)} FCFA)`+(sans.length?` · ⚠️ ${sans.length} ligne(s) sans coût laissée(s) telle(s) quelle(s)`:'')+(dev!=='XOF'&&dev!=='EUR'&&dev!=='XAF'?' · ⚠️ devise du devis : prix laissés en FCFA':''),10000);
+}
+// ── Import d'un chiffrage Excel (modèle « CHIFFRAGE » + « FICHE DEVIS ») ──
+function chfImporter(){
+  const i=document.createElement('input');i.type='file';i.accept='.xlsx,.xls';
+  i.onchange=async()=>{const f=i.files[0];if(!f)return;try{await ensureXlsx();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const r=chfLireClasseur(wb);
+    toast(`✅ Importé : ${r.lignes} ligne(s) d’achat${r.fiche?', main d’œuvre, dépenses et taux de la fiche devis':''}`,8000);chfRendu();}
+    catch(e){logErr(e);toast('❌ Import impossible : '+(e.message||e),9000);}};
+  i.click();
+}
+function chfLireClasseur(wb){
+  const nomF=wb.SheetNames.find(n=>/chiffrage/i.test(n))||wb.SheetNames[0],ws=wb.Sheets[nomF];
+  const A=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
+  const hi=A.findIndex(r=>r&&r.some(v=>/^\s*d[ée]signation\s*$/i.test(String(v||''))));if(hi<0)throw new Error('colonne « DESIGNATION » introuvable dans la feuille '+nomF);
+  const H=A[hi].map(v=>String(v||'').trim().toUpperCase()),col=re=>H.findIndex(h=>re.test(h)),cols=re=>H.map((h,i)=>re.test(h)?i:-1).filter(i=>i>=0);
+  const cD=col(/^D[ÉE]SIGNATION$/),cU=col(/^U$|^UNIT/),cQ=col(/^QT|^QUANTIT/),pf=cols(/^PU\s*FCFA/),pe=cols(/^PU\s*EURO?/);
+  const cF=pf.length>1?pf[pf.length-1]:pf[0],cE=pe.length?pe[pe.length-1]:-1;
+  const N=v=>typeof v==='number'?v:numIn(v);
+  const nouv=[];
+  for(let r=hi+1;r<A.length;r++){const row=A[r]||[];const d=String(row[cD]??'').trim();
+    if(/^MONTANT|^TOTAL|^TVA/i.test(String(row[0]??'')+d))break;if(!d)continue;
+    const q=N(row[cQ]),cf=cF>=0?N(row[cF]):0,ce=cE>=0?N(row[cE]):0;
+    if(!q&&!cf&&!ce){nouv.push({designation:d.replace(/\s+/g,' '),section:true});continue;}
+    nouv.push({ref:'',designation:d.replace(/\s+/g,' '),qte:q||1,unite:String(row[cU]??'').trim()||'u',cout_fcfa:r2(cf),cout_eur:r2(ce),coef:1,pu:0,remise:0});}
+  if(!nouv.length)throw new Error('aucune ligne lue');
+  const vide=LIGNES.length===0||(LIGNES.length===1&&!String(LIGNES[0].designation||'').trim());
+  if(!vide&&!confirm('Remplacer les '+LIGNES.length+' ligne(s) actuelles du devis par les '+nouv.length+' lignes du fichier ?\n(Annuler = les ajouter à la suite)'))LIGNES.push(...[]);else LIGNES.length=0;
+  nouv.forEach(x=>{addLigne(x.section?{designation:x.designation,section:true}:{designation:x.designation,qte:x.qte,unite:x.unite,cout:0,coef:1,pu:0});
+    const l=LIGNES[LIGNES.length-1];if(!x.section){l.cout_fcfa=x.cout_fcfa;l.cout_eur=x.cout_eur;l.cout=r2(x.cout_fcfa+x.cout_eur*chfN(CHF_FICHE.taux));}});
+  let fiche=false;const nomR=wb.SheetNames.find(n=>/fiche/i.test(n));
+  if(nomR){const R=wb.Sheets[nomR],v=a=>{const c=R[a];return c?(typeof c.v==='number'?c.v:numIn(c.v)):0;},t=a=>{const c=R[a];return c?String(c.v??'').trim():'';};
+    if(/main d/i.test(t('J16'))||t('K22')){fiche=true;const F=CHF_FICHE;
+      const tx=v('G18');if(tx>100)F.taux=tx;
+      F.mo=[];for(let r=22;r<=34;r++){const lib=t('K'+r);const f={hn:v('T'+r),taux:v('U'+r),hm:v('V'+r),maj:v('X'+r)},e={hn:v('AA'+r),taux:v('AB'+r),hm:v('AC'+r),maj:v('AE'+r)};
+        if(lib||f.hn||f.hm||e.hn||e.hm)F.mo.push({lib:lib||('Section '+t('J'+r)),enc:/responsable|ing[ée]nieur|encadrement/i.test(lib),f,e});}
+      F.dep=[37,38,39].map(r=>({lib:t('K'+r)||'Déplacement',unite:/heure/i.test(t('U'+r))?'heures':/mois/i.test(t('U'+r))?'mois':'jours',f:{n:v('T'+r),pu:v('V'+r)},e:{n:v('AA'+r),pu:v('AC'+r)}}));
+      F.st=[];for(let r=41;r<=49;r++){const lib=t('C'+r);if(lib&&!/^d[ée]tail|^total/i.test(lib)&&(v('F'+r)||v('G'+r)))F.st.push({lib,type:'ext',f:v('F'+r),e:v('G'+r)});}
+      if(!F.st.length)F.st=[{lib:'Sous-traitance externe',type:'ext',f:0,e:0}];
+      if(v('X48')||v('AE48'))F.st.push({lib:'Sous-traitance interne',type:'int',f:v('X48'),e:v('AE48')});
+      F.div=[];for(let r=53;r<=64;r++){const lib=t('C'+r);if(lib&&!/^total|^etc/i.test(lib))F.div.push({lib,f:v('F'+r),e:v('G'+r)});}
+      F.loc=[{lib:'Location interne',f:v('X52'),e:v('AE52')},{lib:'Location externe',f:v('X53'),e:v('AE53')}];
+      const tx_=(a,d)=>{const c=R[a];return c&&typeof c.v==='number'?c.v:d;};
+      const fr=(lib,base,cell,d)=>({lib,base,taux:tx_(cell,d)});
+      F.frais=[fr('Frais généraux sur achats','achats','V45',0.05),fr('Frais généraux sur sous-traitance externe','st_ext','V47',0.05),fr('Frais généraux sur sous-traitance interne','st_int','V49',0.05),
+        {lib:'Frais de transit et droits de douane',base:'achats_eur',taux:0.25},fr('Frais extérieurs (prorata, pilotage…)','pv','V54x',0),{lib:'Risques fiscaux',base:'pv',taux:0},
+        fr('Aléas et garantie','pv','V56',0.04),fr('Frais de devis sans suite','pri','V63',0.05),fr('Frais financiers','pri','V64',0.02),fr('Frais de groupe','pri','V65',0.0227)];
+      F.marge=tx_('V69',0.05);
+      const d=t('L9');if(d)F.delai=d;const db=t('L10');if(db)F.debut=db;const ra=t('AC7');if(ra)F.responsable=ra;
+    }}
+  try{renderLignes();recalcDoc();}catch(e){}
+  return{lignes:nouv.filter(x=>!x.section).length,fiche};
+}
+// ── Fiche de chiffrage PDF (interne, avec visas) ──
+async function chfPdf(){
+  await ensurePdf();const{jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4',orientation:'landscape'}),F=CHF_FICHE,L=chfLignes(),c=chfCalcul(F,L),fm=n=>chfFmt(n),W=297;
+  const NAVY=[10,42,102];
+  try{if(HTI_LOGO&&/^data:image/.test(HTI_LOGO))doc.addImage(HTI_LOGO,'JPEG',12,9,22,16);}catch(e){}
+  doc.setFont('helvetica','bold');doc.setFontSize(15);doc.setTextColor(...NAVY);doc.text(pdfT('FICHE DE CHIFFRAGE — RÉCAPITULATIF DEVIS'),40,15);
+  doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(70,78,92);
+  const info=[['Affaire',gv('docTitre')||''],['Client',gv('docTiers')||''],['Date',gv('docDate')||''],['Délai de réalisation',F.delai||''],['Début du projet',F.debut||''],['Responsable d’affaire',F.responsable||''],['Offre',F.offre||''],['Indice',F.indice||''],['Taux de change',fm(F.taux)+' FCFA / €']];
+  info.forEach(([k,v],i)=>{const x=40+(i%3)*85,y=21+Math.floor(i/3)*4.6;doc.setFont('helvetica','bold');doc.text(pdfT(k+' : '),x,y);const w=doc.getTextWidth(pdfT(k+' : '));doc.setFont('helvetica','normal');doc.text(pdfT(String(v).slice(0,40)),x+w,y);});
+  doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(190,30,30);doc.text(pdfT('DOCUMENT INTERNE — NE PAS TRANSMETTRE AU CLIENT'),W-12,9,{align:'right'});
+  doc.autoTable({startY:36,margin:{left:12,right:12},theme:'grid',styles:{fontSize:7.6,cellPadding:1.4,lineColor:[213,224,240]},headStyles:{fillColor:NAVY,textColor:255},
+    head:[['Main d’œuvre','H. norm. FCFA','Taux','H. maj.','Maj.','H. norm. €','Taux €','H. maj. €','Maj.','Total (FCFA)'].map(pdfT)],
+    body:F.mo.map((x,i)=>[x.lib,fm(x.f.hn),fm(x.f.taux),fm(x.f.hm),chfPct(x.f.maj),fm(x.e.hn),chfFmt(x.e.taux,2),fm(x.e.hm),chfPct(x.e.maj),fm(c.R.f.moLignes[i]+c.R.e.moLignes[i]*c.tx)]).filter(r=>r[9]!=='0').map(r=>r.map(pdfT)),
+    columnStyles:{0:{cellWidth:60},9:{halign:'right',fontStyle:'bold'}}});
+  const y1=doc.lastAutoTable.finalY+4;
+  doc.autoTable({startY:y1,margin:{left:12,right:W/2+2},theme:'grid',styles:{fontSize:7.6,cellPadding:1.3,lineColor:[213,224,240]},headStyles:{fillColor:NAVY,textColor:255},
+    head:[['Récapitulatif','Part FCFA','Part €','Consolidé FCFA'].map(pdfT)],
+    body:chfRows(c).map(r=>[r[0],fm(r[1]),chfFmt(r[2],2),fm(r[3])].map(pdfT)),
+    didParseCell:d=>{if(d.section==='body'){const r=chfRows(c)[d.row.index];if(r[4]){d.cell.styles.fontStyle='bold';d.cell.styles.fillColor=r[4]===2?[255,243,205]:[240,244,250];}}if(d.column.index>0)d.cell.styles.halign='right';}});
+  const yL=doc.lastAutoTable.finalY;
+  doc.autoTable({startY:y1,margin:{left:W/2+4,right:12},theme:'grid',styles:{fontSize:7.6,cellPadding:1.3,lineColor:[213,224,240]},headStyles:{fillColor:NAVY,textColor:255},
+    head:[['Indicateurs','Valeur'].map(pdfT)],
+    body:[['Coefficient sur achats',c.coef?chfFmt(c.coef,4):'—'],['Prix de vente HT (FCFA)',fm(c.T.pv)],['Prix de vente HT (€)',chfFmt(c.T.pv/c.tx,2)],['MO encadrement / PRI',chfPct(c.ratios.moEnc)],
+      ['MO exécution / PRI',chfPct(c.ratios.moExec)],['Autres dépenses / PRI',chfPct(c.ratios.autres)],['Part FCFA du prix de vente',chfPct(c.ratios.partF)],['Part euro du prix de vente',chfPct(c.ratios.partE)],
+      ['Résultat',fm(c.T.res)+' FCFA ('+chfPct(c.m)+')']].map(r=>r.map(pdfT)),columnStyles:{1:{halign:'right',fontStyle:'bold'}}});
+  let y=Math.max(yL,doc.lastAutoTable.finalY)+5;
+  if(F.notes){doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(...NAVY);doc.text(pdfT('Remarques'),12,y);doc.setFont('helvetica','normal');doc.setTextColor(70,78,92);
+    const t=doc.splitTextToSize(pdfT(F.notes),W-24);doc.text(t.slice(0,4),12,y+4);y+=4+Math.min(t.length,4)*3.6;}
+  if(y>178){doc.addPage();y=20;}
+  ['Responsable d’affaires','Chef d’entreprise','Direction'].forEach((v,i)=>{const x=12+i*92;doc.setDrawColor(...NAVY);doc.rect(x,y,86,20);doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(...NAVY);doc.text(pdfT(v+' — Visa'),x+2,y+4);});
+  // Annexe : détail des achats
+  doc.addPage();doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(...NAVY);doc.text(pdfT('Détail des achats et prix de vente (coefficient '+(c.coef?chfFmt(c.coef,4):'—')+')'),12,14);
+  doc.autoTable({startY:18,margin:{left:12,right:12},theme:'grid',styles:{fontSize:7.6,cellPadding:1.3,lineColor:[213,224,240]},headStyles:{fillColor:NAVY,textColor:255},
+    head:[['#','Désignation','U','Qté','Coût unit. FCFA','Coût unit. €','Coût total FCFA','P.U. vente','P.T. vente'].map(pdfT)],
+    body:L.map((l,i)=>{const cu=chfCoutFcfa(l)+chfN(l.cout_eur)*c.tx,pu=c.coef?chfArrondi(cu*c.coef):0;return [i+1,l.designation,l.unite||'',fm(l.qte),fm(chfCoutFcfa(l)),chfFmt(l.cout_eur,2),fm(cu*chfN(l.qte)),fm(pu),fm(pu*chfN(l.qte))].map(x=>pdfT(String(x)));}),
+    columnStyles:{1:{cellWidth:95},3:{halign:'right'},4:{halign:'right'},5:{halign:'right'},6:{halign:'right'},7:{halign:'right'},8:{halign:'right',fontStyle:'bold'}}});
+  doc.save(pdfT('Fiche-chiffrage-'+String(gv('docTitre')||'devis').replace(/[^A-Za-z0-9]+/g,'-').slice(0,40))+'.pdf');
 }
 
 </script>
