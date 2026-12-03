@@ -3498,7 +3498,7 @@ async function loadAchats(){
     const ft=document.getElementById('fournisseursTable');
     if(ft)ft.innerHTML=fourn?.length?fourn.map(x=>`<tr><td><strong>${editCell('fournisseurs',x.id,'nom',x.nom)}</strong></td><td>${editCell('fournisseurs',x.id,'categorie',x.categorie)}</td><td>${editCell('fournisseurs',x.id,'email',x.email)}</td><td>${editCell('fournisseurs',x.id,'telephone',x.telephone)}</td><td>${editSelect('fournisseurs',x.id,'statut',x.statut||'actif',['actif','inactif','bloque'])}</td><td><div style="display:flex;gap:4px"><button class="btn btn-outline btn-sm" onclick="fournisseurPDF('${x.id}')" title="Imprimer la fiche">📄</button><button class="btn btn-outline btn-sm" onclick="openDocs('achats','${x.id}','${jsq(x.nom||"")}')" title="Pièces jointes">📎</button><button class="btn btn-outline btn-sm" onclick="delFournisseur('${x.id}')">🗑</button></div></td></tr>`).join(''):'<tr><td colspan="6" style="text-align:center;color:var(--g400);padding:14px">Aucun fournisseur. <button class="btn btn-primary btn-sm" onclick="openModal(\'fournisseur\')">+ Ajouter</button></td></tr>';
     const ct=document.getElementById('commandesTable');
-    if(ct)ct.innerHTML=cmds?.length?cmds.map(x=>`<tr><td><code style="font-size:10px">${esc(x.reference||'—')}</code>${bcTypeTag(x.type_commande)}</td><td>${esc(x.fournisseur_nom||'—')}</td><td>${esc(moneyDev(x.montant_ttc||x.total_ttc||0,x.devise))}</td><td>${editSelect('bons_commande',x.id,'statut',x.statut||'brouillon',['brouillon','envoye','confirme','recu','annule'])}</td><td><div style="display:flex;gap:4px"><button class="btn btn-outline btn-sm" onclick="editCommande('${x.id}')" title="Modifier">✏️</button><button class="btn btn-outline btn-sm" onclick="commandePDF('${x.id}')" title="Imprimer le bon de commande">📄</button><button class="btn btn-outline btn-sm" onclick="openDocs('achats','${x.id}','${jsq(x.reference||"")}')" title="Pièces jointes">📎</button><button class="btn btn-outline btn-sm" onclick="delCommande('${x.id}')">🗑</button></div></td></tr>`).join(''):'<tr><td colspan="5" style="text-align:center;color:var(--g400);padding:14px">Aucune commande.</td></tr>';
+    if(ct)ct.innerHTML=cmds?.length?cmds.map(x=>`<tr><td><code style="font-size:10px">${esc(x.reference||'—')}</code>${bcTypeTag(x.type_commande)}${valBadgeListe('bons_commande',x)}</td><td>${esc(x.fournisseur_nom||'—')}</td><td>${esc(moneyDev(x.montant_ttc||x.total_ttc||0,x.devise))}</td><td>${editSelect('bons_commande',x.id,'statut',x.statut||'brouillon',['brouillon','envoye','confirme','recu','annule'])}</td><td><div style="display:flex;gap:4px"><button class="btn btn-outline btn-sm" onclick="editCommande('${x.id}')" title="Modifier">✏️</button><button class="btn btn-outline btn-sm" onclick="commandePDF('${x.id}')" title="Imprimer le bon de commande">📄</button><button class="btn btn-outline btn-sm" onclick="openDocs('achats','${x.id}','${jsq(x.reference||"")}')" title="Pièces jointes">📎</button><button class="btn btn-outline btn-sm" onclick="delCommande('${x.id}')">🗑</button></div></td></tr>`).join(''):'<tr><td colspan="5" style="text-align:center;color:var(--g400);padding:14px">Aucune commande.</td></tr>';
   }catch(e){console.error('achats',e);}
 }
 async function loadStock(){
@@ -11888,7 +11888,7 @@ async function editDocLignes(docType,id){
   setTimeout(async()=>{
     LIGNES=Array.isArray(d.lignes)&&d.lignes.length?JSON.parse(JSON.stringify(d.lignes)):[{ref:'',designation:'',qte:1,pu:0}];
     const ch=await chargerChiffrage(docType,id);
-    CHF_FICHE=docType==='devis'&&ch&&ch.fiche?ch.fiche:null;
+    CHF_FICHE=docType==='devis'&&ch&&ch.fiche?ch.fiche:null;CHF_SIG_OUVERTURE=null;
     if(ch){(ch.lignes||[]).forEach((x,i)=>{if(x&&LIGNES[i])Object.assign(LIGNES[i],{cout:x.cout,coef:x.coef,produit_id:x.produit_id,mode:x.mode||undefined,tarifMode:x.tarifMode||undefined,pu_manuel:!!x.pu_manuel,
       cout_fcfa:x.cout_fcfa??undefined,cout_eur:x.cout_eur??undefined,pu_xof:x.pu_xof??undefined});});
       const k=document.getElementById('docCoef');if(k&&ch.coef_global)k.value=ch.coef_global;}
@@ -11908,7 +11908,7 @@ async function editDocLignes(docType,id){
     DOC_DEV_PREC=d.devise||'XOF';
     if(docType==='devis')LIGNES.forEach(l=>{if(!l.section&&!estGrille(l))chfNorm(l,DOC_DEV_PREC);});
     renderLignes();docClientChoisi();recalcDoc();
-    if(docType==='devis')docBrouillonProposer();
+    if(docType==='devis'){CHF_SIG_OUVERTURE=chfSignature();docBrouillonProposer();}
   },60);
 }
 async function updateDocLignes(docType){
@@ -12130,7 +12130,7 @@ async function loadFinance(){
       if((st==='brouillon'||st==='envoye')&&new Date(fin)<new Date(isoJour()))st='expire';
       const[sl,sc]=sd[st]||[st,'badge-gray'];
       return `<tr>
-      <td><code class="ref">${esc(d.reference||'—')}</code>${devisTypeTag(d.type_devis)}</td>
+      <td><code class="ref">${esc(d.reference||'—')}</code>${devisTypeTag(d.type_devis)}${valBadgeListe('devis',d)}</td>
       <td><div class="cell-main">${esc(d.titre||'—')}</div><div class="cell-sub">${esc(d.client_nom||'')}</div></td>
       <td class="num"><strong>${esc(moneyDev(d.total_ttc||0,d.devise))}</strong></td>
       <td>${esc(fmtD(fin))}</td>
@@ -12479,11 +12479,17 @@ async function docPDF(d,labelTitre,prefixFichier,tiers){
   const contact=T([E.tel,E.email,E.web].filter(Boolean).join('  |  '));
   for(let i=1;i<=nb;i++){
     doc.setPage(i);
-    if(d.validation_statut==='a_valider'||d.validation_statut==='refuse'){
+    const nonValide=(isDev||isBC)&&d.validation_statut!=='valide';
+    if(d.validation_statut==='refuse'){
       try{doc.setGState(new doc.GState({opacity:0.08}));}catch(e){}
-      doc.setFontSize(d.validation_statut==='refuse'?80:62);color(d.validation_statut==='refuse'?RED:NAVY,'bold');doc.text(d.validation_statut==='refuse'?'REFUSÉ':'À VALIDER',W/2,175,{align:'center',angle:30});
+      doc.setFontSize(80);color(RED,'bold');doc.text('REFUSÉ',W/2,175,{align:'center',angle:30});
       try{doc.setGState(new doc.GState({opacity:1}));}catch(e){}
-    }else if(d.statut==='brouillon'&&!isBC&&!isDP){
+    }else if(nonValide){
+      try{doc.setGState(new doc.GState({opacity:0.1}));}catch(e){}
+      doc.setFontSize(78);color(NAVY,'bold');doc.text('BROUILLON',W/2,170,{align:'center',angle:30});
+      doc.setFontSize(15);doc.text(T('Non validé — document sans valeur contractuelle'),W/2+14,192,{align:'center',angle:30});
+      try{doc.setGState(new doc.GState({opacity:1}));}catch(e){}
+    }else if(d.statut==='brouillon'&&!isBC&&!isDP&&!isDev){
       try{doc.setGState(new doc.GState({opacity:0.07}));}catch(e){}
       doc.setFontSize(70);color(NAVY,'bold');doc.text('BROUILLON',W/2,175,{align:'center',angle:30});
       try{doc.setGState(new doc.GState({opacity:1}));}catch(e){}
@@ -23237,6 +23243,7 @@ async function chfPdf(){
   const info=[['Affaire',gv('docTitre')||''],['Client',gv('docTiers')||''],['Date',gv('docDate')||''],['Délai de réalisation',F.delai||''],['Début du projet',F.debut||''],['Responsable d’affaire',F.responsable||''],['Offre',F.offre||''],['Indice',F.indice||''],['Taux de change',fm(F.taux)+' FCFA / €']];
   info.forEach(([k,v],i)=>{const x=40+(i%3)*85,y=21+Math.floor(i/3)*4.6;doc.setFont('helvetica','bold');doc.text(pdfT(k+' : '),x,y);const w=doc.getTextWidth(pdfT(k+' : '));doc.setFont('helvetica','normal');doc.text(pdfT(String(v).slice(0,40)),x+w,y);});
   doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(190,30,30);doc.text(pdfT('DOCUMENT INTERNE — NE PAS TRANSMETTRE AU CLIENT'),W-12,9,{align:'right'});
+  const chfValide=chfEstValide();
   doc.autoTable({startY:36,margin:{left:12,right:12},theme:'grid',styles:{fontSize:7.6,cellPadding:1.4,lineColor:[213,224,240]},headStyles:{fillColor:NAVY,textColor:255},
     head:[['Main d’œuvre','H. norm. FCFA','Taux','H. maj.','Maj.','H. norm. €','Taux €','H. maj. €','Maj.','Total (FCFA)'].map(pdfT)],
     body:F.mo.map((x,i)=>[x.lib,fm(x.f.hn),fm(x.f.taux),fm(x.f.hm),chfPct(x.f.maj),fm(x.e.hn),chfFmt(x.e.taux,2),fm(x.e.hm),chfPct(x.e.maj),fm(c.R.f.moLignes[i]+c.R.e.moLignes[i]*c.tx)]).filter(r=>r[9]!=='0').map(r=>r.map(pdfT)),
@@ -23263,7 +23270,32 @@ async function chfPdf(){
     head:[['#','Désignation','U','Qté','Coût unit. FCFA','Coût unit. €','Coût total FCFA','P.U. vente','P.T. vente'].map(pdfT)],
     body:L.map((l,i)=>{const cu=chfCoutXof(l),pu=c.coef?chfArrondi(cu*c.coef):0;return [i+1,l.designation,l.unite||'',fm(l.qte),fm(chfCoutFcfa(l)),chfFmt(l.cout_eur,2),fm(cu*chfN(l.qte)),fm(pu),fm(pu*chfN(l.qte))].map(x=>pdfT(String(x)));}),
     columnStyles:{1:{cellWidth:95},3:{halign:'right'},4:{halign:'right'},5:{halign:'right'},6:{halign:'right'},7:{halign:'right'},8:{halign:'right',fontStyle:'bold'}}});
-  doc.save(pdfT('Fiche-chiffrage-'+String(gv('docTitre')||'devis').replace(/[^A-Za-z0-9]+/g,'-').slice(0,40))+'.pdf');
+  if(!chfValide){const n=doc.getNumberOfPages();for(let p=1;p<=n;p++){doc.setPage(p);try{doc.setGState(new doc.GState({opacity:0.1}));}catch(e){}
+    doc.setFont('helvetica','bold');doc.setFontSize(80);doc.setTextColor(...NAVY);doc.text('BROUILLON',W/2,125,{align:'center',angle:25});
+    doc.setFontSize(15);doc.text(pdfT('Chiffrage non validé par la direction'),W/2+10,145,{align:'center',angle:25});try{doc.setGState(new doc.GState({opacity:1}));}catch(e){}}}
+  doc.save(pdfT((chfValide?'':'BROUILLON-')+'Fiche-chiffrage-'+String(gv('docTitre')||'devis').replace(/[^A-Za-z0-9]+/g,'-').slice(0,40))+'.pdf');
+}
+
+</script>
+<script>
+// ══ Validation avant impression : devis (et sa fiche de chiffrage) et bons de commande ══
+var CHF_SIG_OUVERTURE=null;
+function chfSignature(){try{return JSON.stringify([CHF_FICHE,(typeof LIGNES!=='undefined'?LIGNES:[]).filter(l=>!l.section).map(l=>[l.designation,numIn(l.qte),numIn(l.pu),numIn(l.cout_fcfa),numIn(l.cout_eur)])]);}catch(e){return '';}}
+// La fiche est « validée » si le devis enregistré est validé et qu'elle n'a pas été modifiée depuis son ouverture
+function chfEstValide(){return !!(typeof EDIT_DOC_ID!=='undefined'&&EDIT_DOC_ID&&DOC_SRC&&DOC_SRC.validation_statut==='valide'&&CHF_SIG_OUVERTURE&&chfSignature()===CHF_SIG_OUVERTURE);}
+function valBadgeListe(table,r){
+  const v=r&&r.validation_statut;
+  if(v==='valide'||v==null)return v==='valide'?' <span class="badge" style="background:#EAF6E4;color:#2E7D32" title="Validé par la direction : impression définitive">✓ Validé</span>':'';
+  const lib=v==='refuse'?`<span class="badge" style="background:#FDECEC;color:#B42318" title="${esc(r.validation_motif||'')}">Refusé</span>`:'<span class="badge" style="background:#FEF3E2;color:#B45309" title="Impression avec le filigrane BROUILLON tant que la direction n’a pas validé">À valider</span>';
+  return ' '+lib+(typeof estSuper==='function'&&estSuper()?` <button class="btn btn-accent btn-sm" style="padding:1px 8px;font-size:11px" onclick="valRapide('${table}','${esc(r.id)}')" title="Valider : impression sans filigrane">✅ Valider</button>`:'');
+}
+async function valRapide(table,id){
+  if(!estSuper()){toast('🔒 Validation réservée aux super administrateurs');return;}
+  const{error}=await sb.from(table).update({validation_statut:'valide',validation_motif:null}).eq('id',id);
+  if(error){toast('❌ '+error.message,8000);return;}
+  try{logAudit('validation',table,id,{});}catch(e){}
+  toast('✅ Document validé : il s’imprime désormais sans filigrane');
+  try{table==='devis'?loadFinance():loadAchats();}catch(e){}
 }
 
 </script>
